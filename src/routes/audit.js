@@ -2,35 +2,41 @@
 
 const express = require('express');
 const { stmts } = require('../db');
-const { requireAuthApi, resolvePermission, meetsLevel } = require('../middleware');
-const config = require('../config');
+const { requireAuthApi, resolvePermission, meetsLevel, hasFullAccess } = require('../middleware');
 
 const router = express.Router();
 router.use(requireAuthApi);
 
-function isGlobalAdmin(user) {
-  const ga = config.globalAdmin;
-  if (!ga) return false;
-  return user.username.toLowerCase() === ga ||
-    (user.memberOf || []).some(g => g.toLowerCase() === ga);
+// Ids of existing items the user has admin on
+function adminItemIds(user) {
+  return stmts().getAllItemIds.all()
+    .map(r => r.id)
+    .filter(id => meetsLevel(resolvePermission(user, 'item', id), 'admin'));
 }
 
-// GET /api/audit — full log (GLOBAL_ADMIN or emergency only)
+// GET /api/audit
+//   Global admin / emergency: every entry (logins, folders, deleted resources, ...)
+//   Everyone else: only entries for existing items they have admin rights on
 router.get('/audit', (req, res) => {
-  if (!isGlobalAdmin(req.user) && !req.user.isEmergency) {
-    return res.status(403).json({ error: 'Global admin required to view full audit log' });
-  }
   const limit  = Math.min(parseInt(req.query.limit)  || 100, 500);
   const offset = Math.max(parseInt(req.query.offset) || 0,   0);
-  const entries = stmts().getAuditLog.all(limit, offset);
-  const countRow = stmts().countAuditLog.get();
-  res.json({ entries, total: Number(countRow.count), limit, offset });
+
+  if (hasFullAccess(req.user)) {
+    const entries = stmts().getAuditLog.all(limit, offset);
+    const countRow = stmts().countAuditLog.get();
+    return res.json({ entries, total: Number(countRow.count), limit, offset, scope: 'all' });
+  }
+
+  const ids = JSON.stringify(adminItemIds(req.user));
+  const entries = stmts().getAuditLogForItems.all(ids, limit, offset);
+  const countRow = stmts().countAuditLogForItems.get(ids);
+  res.json({ entries, total: Number(countRow.count), limit, offset, scope: 'items' });
 });
 
 // GET /api/audit/item/:id — item-specific log (admin on that item)
 router.get('/audit/item/:id', (req, res) => {
   const level = resolvePermission(req.user, 'item', req.params.id);
-  if (!meetsLevel(level, 'admin') && !isGlobalAdmin(req.user) && !req.user.isEmergency) {
+  if (!meetsLevel(level, 'admin')) {
     return res.status(403).json({ error: 'Admin access required to view item history' });
   }
   const entries = stmts().getAuditLogForResource.all('item', req.params.id);

@@ -1,7 +1,7 @@
 {
-  "name": "Password Manager",
-  "short_name": "PassMgr",
-  "description": "Secure LDAP group password vault",
+  "name": "PasswordVault",
+  "short_name": "PasswordVault",
+  "description": "Shared password vault for your team, signed in with Active Directory",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",

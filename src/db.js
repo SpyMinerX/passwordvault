@@ -6,12 +6,16 @@ const { randomUUID } = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 
 let db;
+// Prepared statements are cached per database handle (previously re-prepared on
+// every call, and resolvePermission() calls stmts() once per tree level).
+let _stmtCache = null;
 
 function initDb(dbPath, rootFolderName) {
   const dir = path.dirname(dbPath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
   db = new DatabaseSync(dbPath);
+  _stmtCache = null;
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
   runMigrations();
@@ -144,11 +148,27 @@ function runMigrations() {
     db.prepare('INSERT OR IGNORE INTO schema_version (version) VALUES (2)').run();
     console.log('Migration v2: permissions now support "hide" level');
   }
+
+  // V4: persistent sessions + free-text details on audit entries
+  if (!db.prepare('SELECT version FROM schema_version WHERE version = 4').get()) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS sessions (
+        sid     TEXT PRIMARY KEY,
+        sess    TEXT NOT NULL,
+        expires INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires);
+    `);
+    try { db.exec('ALTER TABLE audit_log ADD COLUMN details TEXT'); } catch {}
+    db.prepare('INSERT OR IGNORE INTO schema_version (version) VALUES (4)').run();
+    console.log('Migration v4: sessions table + audit details column');
+  }
 }
 
 function stmts() {
   const d = getDb();
-  return {
+  if (_stmtCache && _stmtCache.db === d) return _stmtCache.s;
+  const s = {
     // Folders
     getFolderById:   d.prepare('SELECT * FROM folders WHERE id = ?'),
     getRootFolders:  d.prepare('SELECT * FROM folders WHERE parent_id IS NULL ORDER BY name'),
@@ -156,12 +176,20 @@ function stmts() {
     insertFolder:    d.prepare('INSERT INTO folders (id,name,parent_id,created_at,created_by) VALUES (?,?,?,?,?)'),
     updateFolder:    d.prepare('UPDATE folders SET name = ? WHERE id = ?'),
     deleteFolder:    d.prepare('DELETE FROM folders WHERE id = ?'),
+    getDescendantFolderIds: d.prepare(`
+      WITH RECURSIVE d(id) AS (
+        SELECT id FROM folders WHERE parent_id = ?
+        UNION ALL
+        SELECT f.id FROM folders f JOIN d ON f.parent_id = d.id
+      ) SELECT id FROM d`),
 
     // Items (list excludes secret columns)
     getItemById:     d.prepare('SELECT * FROM items WHERE id = ?'),
     getItemsByFolder: d.prepare(
-      'SELECT id,folder_id,name,username,created_at,created_by,modified_at,modified_by,password_strength,password_hmac FROM items WHERE folder_id = ? ORDER BY name'
+      'SELECT id,folder_id,name,username,created_at,created_by,modified_at,modified_by,password_strength,password_hmac,(encrypted_notes IS NOT NULL) AS has_notes FROM items WHERE folder_id = ? ORDER BY name'
     ),
+    getItemIdsInFolders: d.prepare('SELECT id FROM items WHERE folder_id IN (SELECT value FROM json_each(?))'),
+    getAllItemIds:   d.prepare('SELECT id FROM items'),
     insertItem:      d.prepare(
       'INSERT INTO items (id,folder_id,name,username,encrypted_password,password_iv,encrypted_notes,notes_iv,created_at,created_by,modified_at,modified_by,password_hmac,password_strength) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
     ),
@@ -169,8 +197,8 @@ function stmts() {
       'UPDATE items SET name=?,username=?,encrypted_password=?,password_iv=?,encrypted_notes=?,notes_iv=?,modified_at=?,modified_by=?,password_hmac=?,password_strength=? WHERE id=?'
     ),
     deleteItem:      d.prepare('DELETE FROM items WHERE id = ?'),
-    checkPasswordDup:    d.prepare('SELECT COUNT(*) as count FROM items WHERE password_hmac=? AND id!=?'),
-    getDuplicateHmacs:   d.prepare('SELECT password_hmac FROM items WHERE password_hmac IS NOT NULL GROUP BY password_hmac HAVING COUNT(*) > 1'),
+    getItemIdsByHmac:  d.prepare('SELECT id FROM items WHERE password_hmac = ?'),
+    getDuplicateHmacs: d.prepare('SELECT password_hmac FROM items WHERE password_hmac IS NOT NULL GROUP BY password_hmac HAVING COUNT(*) > 1'),
 
     // Permissions
     getPermissionsFor:      d.prepare('SELECT * FROM permissions WHERE resource_type=? AND resource_id=?'),
@@ -186,11 +214,26 @@ function stmts() {
     ),
 
     // Audit log
-    insertAuditLog:          d.prepare('INSERT INTO audit_log (id,timestamp,actor,ip,action,resource_type,resource_id,resource_name) VALUES (?,?,?,?,?,?,?,?)'),
+    insertAuditLog:          d.prepare('INSERT INTO audit_log (id,timestamp,actor,ip,action,resource_type,resource_id,resource_name,details) VALUES (?,?,?,?,?,?,?,?,?)'),
     getAuditLog:             d.prepare('SELECT * FROM audit_log ORDER BY timestamp DESC LIMIT ? OFFSET ?'),
     countAuditLog:           d.prepare('SELECT COUNT(*) as count FROM audit_log'),
+    getAuditLogForItems:     d.prepare(
+      "SELECT * FROM audit_log WHERE resource_type='item' AND resource_id IN (SELECT value FROM json_each(?)) ORDER BY timestamp DESC LIMIT ? OFFSET ?"
+    ),
+    countAuditLogForItems:   d.prepare(
+      "SELECT COUNT(*) as count FROM audit_log WHERE resource_type='item' AND resource_id IN (SELECT value FROM json_each(?))"
+    ),
     getAuditLogForResource:  d.prepare('SELECT * FROM audit_log WHERE resource_type=? AND resource_id=? ORDER BY timestamp DESC LIMIT 200'),
+
+    // Sessions
+    getSession:      d.prepare('SELECT sess, expires FROM sessions WHERE sid = ?'),
+    upsertSession:   d.prepare('INSERT OR REPLACE INTO sessions (sid, sess, expires) VALUES (?,?,?)'),
+    touchSession:    d.prepare('UPDATE sessions SET expires = ? WHERE sid = ?'),
+    deleteSession:   d.prepare('DELETE FROM sessions WHERE sid = ?'),
+    deleteExpiredSessions: d.prepare('DELETE FROM sessions WHERE expires <= ?'),
   };
+  _stmtCache = { db: d, s };
+  return s;
 }
 
 function getAncestorIds(folderId) {
@@ -208,4 +251,8 @@ function getAncestorIds(folderId) {
   return ancestors;
 }
 
-module.exports = { initDb, getDb, stmts, getAncestorIds };
+function closeDb() {
+  if (db) { db.close(); db = null; _stmtCache = null; }
+}
+
+module.exports = { initDb, getDb, closeDb, stmts, getAncestorIds };

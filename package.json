@@ -1,10 +1,12 @@
 {
-  "name": "ldap-password-manager",
+  "name": "passwordvault",
   "version": "1.0.0",
   "main": "src/server.js",
   "scripts": {
     "start": "node --experimental-sqlite src/server.js",
-    "dev": "node --watch --experimental-sqlite src/server.js"
+    "dev": "node --watch --experimental-sqlite src/server.js",
+    "test": "node --experimental-sqlite --test test/*.test.js",
+    "rotate-key": "node --experimental-sqlite scripts/rotate-master-key.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
@@ -16,5 +18,8 @@
     "passport": "^0.7.0",
     "passport-ldapauth": "^3.0.1",
     "uuid": "^10.0.0"
+  },
+  "engines": {
+    "node": ">=22.5"
   }
 }

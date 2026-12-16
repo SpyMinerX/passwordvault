@@ -1,193 +1,118 @@
-# LDAP Password Manager — Session Handoff
+# PasswordVault — Session Handoff
 
 ## What This Is
 
-A self-hosted group password manager built with Node.js 22 + Express, deployed via Docker. All authenticated LDAP/AD users share a password vault structured as a folder tree. Passwords and notes are AES-256-GCM encrypted at rest. Access is controlled by a per-folder/per-item ACL system tied to LDAP group membership.
+A self-hosted shared password vault built with Node.js 22 + Express, deployed via Docker. LDAP/AD users share a vault structured as a folder tree. Passwords and notes are AES-256-GCM encrypted at rest. Access is controlled by a per-folder/per-entry ACL tied to AD users and groups (nested groups included). User-facing docs live in `README.md`; this file is for whoever works on the code next.
 
 ---
 
 ## File Structure
 
 ```
-passwordmanager/
-├── Dockerfile
+passwordvault/
+├── Dockerfile                ← node:22-alpine, HEALTHCHECK on /healthz
 ├── docker-compose.yml
-├── .env.example              ← copy to .env, fill in secrets
-├── .dockerignore
-├── package.json
-├── HANDOFF.md                ← this file
-├── src/
-│   ├── server.js             ← Express bootstrap, helmet CSP, routes, favicon
-│   ├── config.js             ← env validation at startup, exports frozen config
-│   ├── auth.js               ← Passport LDAP strategy, memberOf stored in session
-│   ├── middleware.js         ← requireAuth, resolvePermission, checkPermission, GLOBAL_ADMIN
-│   ├── crypto.js             ← AES-256-GCM encrypt/decrypt
-│   ├── db.js                 ← node:sqlite schema, prepared statements, root folder seed
-│   ├── ldap.js               ← ldapts group/user search (ESM via dynamic import)
-│   ├── routes/
-│   │   ├── auth.js           ← GET/POST /login, /logout, emergency password check
-│   │   ├── folders.js        ← folder CRUD, tree, items list, permissions
-│   │   └── items.js          ← item CRUD, reveal password/notes, permissions, check-password
-│   └── views/
-│       ├── login.ejs         ← dark/light themed login page
-│       └── app.ejs           ← full SPA: tree nav + content panel + all modals
-└── data/
-    └── .gitkeep              ← Docker volume mount point for SQLite DB
+├── .env.example
+├── .github/workflows/ci.yml  ← npm test + linux/amd64 docker build
+├── scripts/
+│   └── rotate-master-key.js  ← re-encrypt everything with a new MASTER_KEY
+├── test/                     ← node:test suite (npm test)
+│   ├── helpers.js            ← temp DB, fake LDAP strategy, cookie client
+│   ├── unit.test.js          ← crypto, rate limiter, nested groups, backups, sessions
+│   ├── api.test.js           ← permissions, tree, dup check, audit scope, delete rules
+│   └── login.test.js         ← lockout, returnTo, login/logout audit
+└── src/
+    ├── server.js             ← startup: initDb, backups, listen
+    ├── app.js                ← createApp(): helmet, sessions, passport, routes, /healthz
+    ├── config.js             ← env validation, frozen config
+    ├── auth.js               ← passport-ldapauth + buildUser() (nested groups, allowed group)
+    ├── ldap.js               ← ldapts: group/user search, getNestedGroupDns()
+    ├── middleware.js         ← resolvePermission, checkPermission, isGlobalAdmin, hasFullAccess
+    ├── crypto.js             ← AES-256-GCM + HMAC; key-explicit variants for the rotation script
+    ├── db.js                 ← node:sqlite schema, migrations, cached prepared statements
+    ├── session-store.js      ← express-session store on the `sessions` table
+    ├── ratelimit.js          ← in-memory login limiter (5 fails / 15 min / 15 min lock)
+    ├── backup.js             ← VACUUM INTO snapshots, keep newest 14, daily
+    ├── audit.js              ← logAudit(), describePermission()
+    ├── routes/               ← auth, folders, items, ldap, audit
+    ├── views/                ← app.ejs, login.ejs (markup only)
+    └── public/
+        ├── css/app.css, css/login.css
+        ├── js/app.js         ← the whole client app
+        ├── js/login.js, js/theme-init.js
+        ├── js/debug.js       ← console helpers, only sent to GLOBAL_ADMIN
+        └── manifest.json, sw.js, icons/
 ```
 
 ---
 
 ## Key Decisions & How Things Work
 
-### Database — `node:sqlite` (built-in)
-- Uses Node 22's built-in `node:sqlite` (`DatabaseSync`) — **no native compilation**.
-- Started with `--experimental-sqlite` flag (in `package.json` scripts and `Dockerfile CMD`).
-- This was chosen because `better-sqlite3` failed to build via `node-gyp` on a Windows UNC path (`\\NAS\...`).
-- **BigInt gotcha**: `node:sqlite` returns integer columns as BigInt. Never use `> 0` on a `COUNT(*)` result — use `.get()` returning `undefined` for empty instead.
+### Database: `node:sqlite` (built-in)
+- `DatabaseSync`, started with `--experimental-sqlite` (package.json scripts and Dockerfile CMD). Chosen because `better-sqlite3` failed to build via node-gyp on a Windows UNC path.
+- Migrations in `runMigrations()` are tracked in `schema_version`: v2 adds the `hide` level, v3 adds `password_hmac`/`password_strength`, and v4 adds the `sessions` table and `audit_log.details`.
+- `stmts()` caches prepared statements per DB handle; `initDb()`/`closeDb()` reset the cache.
+- `COUNT(*)` results go through `Number()`.
 
-### Encryption — `src/crypto.js`
-- `MASTER_KEY`: 64 hex chars (32 bytes). Validated at startup. **Losing this key = losing all data.**
-- Per-item: 12-byte random IV stored in `password_iv` / `notes_iv` columns (base64).
-- Storage format: `encrypted_password` = base64(16-byte GCM auth tag + ciphertext).
-- `decrypt()` throws on tampered data (auth tag mismatch) — never swallow this error.
-- Empty/null plaintext → `{ ciphertext: null, iv: null }` — handled cleanly.
-- Generate key: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+### Encryption: `src/crypto.js`
+- `MASTER_KEY`: 64 hex chars. Per-field random 12-byte IV; stored as base64(16-byte tag + ciphertext).
+- `password_hmac` = HMAC-SHA256(MASTER_KEY, password), used for duplicate detection without decrypting.
+- `encryptWith/decryptWith/hmacWith(key, …)` take an explicit key; `scripts/rotate-master-key.js` uses them.
 
-### Auth — `src/auth.js` + `src/routes/auth.js`
-- Passport LDAP strategy via `passport-ldapauth`. No passwords stored.
-- Session user object: `{ dn, username, displayName, memberOf: ['CN=Finance,...'] }`
-- `memberOf` is always normalized to an array (LDAP can return a single string).
-- **Emergency login**: `EMERGENCY_PASSWORD` env var. Checked with `crypto.timingSafeEqual` before LDAP. Sets `user.isEmergency = true` which bypasses ALL ACL checks → always returns `'admin'`.
-- Session: 8h max age, `httpOnly`, `sameSite: lax`. Requires HTTPS + `TRUST_PROXY=true` behind nginx/traefik.
+### Auth: `src/auth.js` + `src/routes/auth.js`
+- After the LDAP bind succeeds, `buildUser()` runs `getNestedGroupDns()` (AD `member:1.2.840.113556.1.4.1941:=<userDN>` under `LDAP_GROUP_SEARCH_BASE`, default: the domain root of `LDAP_SEARCH_BASE`). Direct and nested DNs are merged into `memberOf`. **If the lookup fails, sign-in is refused** (`error=groups`).
+- `LDAP_ALLOWED_GROUP` is an exact, case-insensitive DN match against the merged list.
+- Rate limiting (`ratelimit.js`) is checked before the emergency password. LDAP "invalid credentials" and failed emergency attempts count; connection errors and group refusals do not. Success clears the username counter only, never the IP counter.
+- `returnTo` must be a same-origin path (`//host` and `/\host` are rejected). The login page passes `#item/<uuid>` deep links along as `returnHash`.
+- Sessions: `SqliteSessionStore`, 8 h, `httpOnly`, `sameSite: lax`, `Secure` when `TRUST_PROXY=true`.
 
-### Permission System — `src/middleware.js`
+### Permission System: `src/middleware.js`
+`resolvePermission(user, type, id)`:
+1. Emergency or GLOBAL_ADMIN → `'admin'`
+2. Explicit ACL entries on the resource → `hide` wins, else the highest matching level, else `null`
+3. No entries → inherit: entry → folder → parent → … → root → `null`
 
-**Resolution algorithm** (`resolvePermission`):
-1. Emergency users → `'admin'` (bypasses everything)
-2. GLOBAL_ADMIN match → `'admin'` (see below)
-3. Fetch explicit ACL entries for this resource
-4. If entries exist → find highest level matching user/groups, or `null` if no match
-5. If no entries → inherit: item → parent folder → grandparent → ... → root folder → `null`
+- Wildcard `*` is stored as `subject_type='group', subject='*'`. The `'everyone'` subject_type in the CHECK constraint is unused.
+- Folder tree (`routes/folders.js buildTree`): hidden folders are skipped, but their visible descendants are lifted into the hidden folder's place. Nodes carry `isRoot`.
+- Folder delete needs `write` on the folder **and** on every descendant folder and entry (`canWriteEverythingBelow`).
+- Duplicate checks (`/api/items/check-password`, `isDuplicate` in listings) only count entries the user can see (`countVisibleWithHmac`).
 
-**Default is `null` (hidden)** — nothing is visible without an explicit ACL entry or inheritance from a parent that has one. The root folder is seeded with `subject='*', level='write'` so all LDAP users start with write access to the root.
+### Activity log: `src/audit.js` + `routes/audit.js`
+- Actions: `reveal_password`, `reveal_notes`, `create/edit/delete_item`, `create/rename/delete_folder`, `perm_set`, `perm_remove`, `login`, `logout`, `login_failed`, `login_locked`, `login_denied`, `login_error`, `login_emergency`. `details` holds the extra text (e.g. `user alice → admin`).
+- `GET /api/audit`: global admin or emergency sign-ins get everything (`scope: 'all'`). Everyone else gets entries for *existing* entries they administer (`scope: 'items'`).
+- The edit dialog does not fetch notes. They are fetched (and logged as `reveal_notes`) only when the user clicks "Show notes"; until then the PUT omits `notes` and the server keeps the stored ones.
 
-**Level hierarchy**: `admin > write > read`. Stored in DB as text, compared via `LEVEL_RANK`.
+### Frontend: `src/public/js/app.js`
+- Plain script, no build step. Dynamic markup uses DOM APIs or `escHtml()` plus `addEventListener`. **Do not** build inline `onclick="…'${data}'…"` handlers: the old `escAttr` did exactly that and allowed stored XSS through entry usernames.
+- Static markup in `app.ejs` still uses `onclick="fn()"` calling globals, so CSP keeps `'unsafe-inline'` for scripts. Removing it means moving those to listeners too.
+- Icons are inline SVG (`ICONS` / `icon()`); `<span data-icon="…">` placeholders in the template are replaced on load.
+- Levels are shown in plain words: Can view / Can edit / Full control / No access.
 
-**Wildcard `*`**: stored as `subject_type='group', subject='*'` — matches everyone.
-> ⚠ The DB schema CHECK constraint allows `subject_type IN ('group','user','everyone')` but the actual data uses `'group'` for wildcards. The `'everyone'` enum value is unused — it exists in the constraint but not in any real rows.
+### Root folder
+- `parent_id IS NULL`; seeded idempotently with `*: write`; cannot be renamed, deleted or have its ACL changed (`guardRootFolder`). `window.__debug` (debug.js, global admin only) can delete root folders through `DELETE /api/folders/debug/root/:id`.
 
-### GLOBAL_ADMIN — `src/config.js` + `src/middleware.js`
-- Set `GLOBAL_ADMIN=` to either a **plain username** (sAMAccountName) or a **full group DN**.
-- Both are checked: username exact match OR memberOf contains the value (case-insensitive).
-- This user/group bypasses all ACL checks and gets `'admin'` on everything.
-- Without this set, nobody has `admin` on the root folder by default (only `write` from the `*` seed).
-
-### Debug Console API (GLOBAL_ADMIN only)
-A hidden `window.__debug` object is injected into `app.ejs` for managing root folders from the browser devtools console. It is not linked to any UI element. Only works if the logged-in user is `GLOBAL_ADMIN`.
-
-```javascript
-__debug.listRootFolders()           // show all root folders with IDs
-__debug.deleteRootFolder('OldName') // or by UUID — starts 10s confirmation window
-__debug.confirm()                   // must be called within 10s to execute
-```
-
-Backend endpoint: `DELETE /api/folders/debug/root/:id` — server-side GLOBAL_ADMIN check, logs the deletion to the server console.
-
-### Root Folder Protection
-- The root folder (`parent_id IS NULL`, e.g. "FFManching") cannot be renamed, deleted, or have its permissions changed.
-- **Backend**: `guardRootFolder()` in `routes/folders.js` returns 403 if `folder.parent_id IS NULL`.
-- **Frontend**: `depth === 0` in `renderNode` hides all admin action buttons on root-level tree nodes.
-- The root folder is seeded idempotently in `db.js:seedRootFolder()` — safe to restart.
-
-### LDAP Search — `src/ldap.js`
-- Uses `ldapts` v8 (ESM-only) loaded via `await import('ldapts')` from CommonJS. The client class is cached after first load.
-- `escapeLdap()` escapes `*`, `(`, `)`, `\`, and NUL — required to prevent LDAP injection.
-- Searches groups: `(&(objectClass=group)(cn=*query*))` — max 40 results.
-- Searches users: sAMAccountName, displayName, or mail — excludes computer accounts.
-
-### Password Strength & Duplicate Check
-- **Complexity**: client-side only, instant. Scores length + character variety. Shows ⛔/⚠/✓ with bar.
-- **Duplicate check**: `POST /api/items/check-password` — decrypts ALL item passwords server-side and counts matches. Excludes the current item when editing (`excludeId` param). Returns count only, never which items match.
-- Debounced 700ms after last keystroke.
-
----
-
-## Environment Variables (`.env`)
-
-| Variable | Required | Notes |
-|---|---|---|
-| `SESSION_SECRET` | ✅ | 64 hex chars |
-| `MASTER_KEY` | ✅ | 64 hex chars — **never change after data exists** |
-| `LDAP_URL` | ✅ | `ldaps://dc.corp.com:636` |
-| `LDAP_BIND_DN` | ✅ | Service account DN |
-| `LDAP_BIND_CREDENTIALS` | ✅ | Service account password |
-| `LDAP_SEARCH_BASE` | ✅ | `OU=Users,DC=corp,DC=com` |
-| `LDAP_SEARCH_FILTER` | optional | Default: `(sAMAccountName={{username}})` |
-| `LDAP_ALLOWED_GROUP` | optional | Restrict login to members of this group |
-| `GLOBAL_ADMIN` | optional | Username or group DN — admin everywhere |
-| `EMERGENCY_PASSWORD` | optional | Non-LDAP fallback login |
-| `ROOT_FOLDER_NAME` | optional | Default: `FFManching` |
-| `DB_PATH` | optional | Default: `./data/passwords.db` |
-| `HOST_PORT` | optional | Default: `3000` |
-| `TRUST_PROXY` | optional | Set `true` behind nginx/traefik |
-
----
-
-## Running Locally (Dev)
-
-```powershell
-cd "\\GALAXYRNAS\VinceDocuments\07.Programing\LDAP passwordmanager"
-cp .env.example .env   # then fill in values
-npm install
-npm run dev            # node --watch --experimental-sqlite src/server.js
-```
-
-## Docker
-
-```powershell
-docker compose up --build -d
-docker compose logs -f
-```
-
-Image is tagged `spyminer/passwordvault`.
+### Backups: `src/backup.js`
+- `scheduleBackups()` at startup and every 24 h → `<dirname(DB_PATH)>/backups/passwords-<ISO>.db`, keeps 14.
 
 ---
 
 ## Things to Watch Out For
 
-### 1. Nobody gets `admin` by default
-The root folder seed gives everyone `write`. `admin` must be explicitly granted on subfolders/items, OR set `GLOBAL_ADMIN`. Until `GLOBAL_ADMIN` is configured, **no one will see the permissions lock icon** on subfolders or items unless they have an explicit `admin` ACL entry on that resource.
-
-### 2. Duplicate `onPermTypeChange` definition in `app.ejs`
-Around line 770 and again around line 896 there are two `onPermTypeChange()` function declarations. In JS, the second definition wins (both are hoisted, last one wins). The first one is dead code. Harmless, but confusing — can be cleaned up by deleting the first occurrence.
-
-### 3. `--experimental-sqlite` is mandatory
-Forgetting this flag causes `Error: No such built-in module: node:sqlite`. It's in `package.json` scripts and the Dockerfile CMD — don't remove it. Node will likely stabilize this API in a future LTS and the flag can be dropped then.
-
-### 4. MASTER_KEY is forever
-If `MASTER_KEY` changes, all existing encrypted data becomes unreadable. There is no key rotation utility implemented. To rotate: decrypt everything with the old key, re-encrypt with the new key in a single transaction, then update the env. This is documented but not built.
-
-### 5. `ldapts` TLS verification is disabled
-`tlsOptions: { rejectUnauthorized: false }` is set in both `src/ldap.js` and `src/auth.js`. Fine for internal AD with self-signed certs, but should be replaced with a proper CA cert in high-security environments.
-
-### 6. Password duplicate check decrypts everything
-`POST /api/items/check-password` decrypts every password in the DB on every call. This is fine for small vaults (< a few thousand items) but will be slow at scale. Consider a salted hash index if the vault grows large.
-
-### 7. Permissions modal has two contexts
-`openPerms()` sets `state.permResourceType` and `state.permResourceId`. If the user opens the permissions modal from the inline panel button in the content area and then saves an item, the modal state is shared. No bug currently, but be careful if adding more ways to open the permissions modal.
+1. **`TRUST_PROXY` defaults to off.** Behind a proxy it must be `true`, or all users share the proxy IP and one person's failed logins lock everyone out. With it on, the proxy must send `X-Forwarded-Proto: https`, or the Secure cookie is never set.
+2. **`--experimental-sqlite` is mandatory** on Node 22.
+3. **MASTER_KEY is forever**: use `scripts/rotate-master-key.js` with the app stopped.
+4. **LDAP TLS verification is off** (`rejectUnauthorized: false`) in `auth.js` and `ldap.js`.
+5. **Rate-limit state is in memory.** One container only; a restart clears it.
+6. **The activity log for non-admins resolves permissions for every entry** (`adminItemIds`). Fine for thousands of entries; cache it if the vault gets much bigger.
 
 ---
 
 ## What Could Be Needed Next
 
-- **Key rotation utility** — script to re-encrypt all items with a new MASTER_KEY
-- **Audit log** — track who revealed which password and when (`revealed_at`, `revealed_by` columns)
-- **Search / filter** — search items across all visible folders (currently must browse folder by folder)
-- **Item categories / tags** — group related items within a folder
-- **Password history** — store previous encrypted passwords per item (N versions)
-- **Mobile layout** — the two-panel layout breaks on narrow screens; needs a hamburger menu for the tree
-- **Session activity timeout** — auto-logout after inactivity (currently fixed 8h cookie)
-- **Folder permissions panel for root** — currently hidden; could show a read-only view explaining the `*` wildcard
-- **Bulk import** — CSV/KeePass/Bitwarden import for migrating existing passwords
-- **Copy username button** — the reveal modal only copies the password; username needs an extra click
-- **LDAP group sync** — if a user is removed from a group in AD, their access is revoked automatically (already works — `memberOf` is re-read at each login)
+- Search across all folders (the current search only filters the open folder)
+- Bulk import (CSV / KeePass / Bitwarden) and export
+- Password history per entry
+- Idle-timeout sign-out
+- Moving entries and folders between folders
+- URL and TOTP fields on entries
+- Drop `'unsafe-inline'` from the CSP (move the remaining template `onclick`s to listeners)

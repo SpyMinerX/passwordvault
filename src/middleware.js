@@ -32,14 +32,22 @@ function findHighestApplicableLevel(user, perms) {
   return null;
 }
 
+// GLOBAL_ADMIN: plain username or group DN (memberOf includes nested groups)
+function isGlobalAdmin(user) {
+  const ga = config.globalAdmin;
+  if (!ga || !user) return false;
+  return user.username.toLowerCase() === ga ||
+    (user.memberOf || []).some(g => g.toLowerCase() === ga);
+}
+
+// Global admin or emergency login: sees everything, including the full audit log
+function hasFullAccess(user) {
+  return !!user && (user.isEmergency || isGlobalAdmin(user));
+}
+
 function resolvePermission(user, resourceType, resourceId) {
   // Emergency login and global admin bypass all ACL checks
-  if (user.isEmergency) return 'admin';
-  if (config.globalAdmin) {
-    const ga = config.globalAdmin;
-    if (user.username.toLowerCase() === ga) return 'admin';
-    if ((user.memberOf || []).some(g => g.toLowerCase() === ga)) return 'admin';
-  }
+  if (hasFullAccess(user)) return 'admin';
 
   const s = stmts();
   const perms = s.getPermissionsFor.all(resourceType, resourceId);
@@ -84,4 +92,15 @@ function checkPermission(resourceType, getResourceId, requiredLevel) {
   };
 }
 
-module.exports = { requireAuth, requireAuthApi, resolvePermission, checkPermission, meetsLevel };
+// Number of items sharing this password HMAC that the user can see (excluding one id)
+function countVisibleWithHmac(user, hmac, excludeId) {
+  if (!hmac) return 0;
+  return stmts().getItemIdsByHmac.all(hmac)
+    .filter(r => r.id !== excludeId && resolvePermission(user, 'item', r.id) !== null)
+    .length;
+}
+
+module.exports = {
+  requireAuth, requireAuthApi, resolvePermission, checkPermission, meetsLevel,
+  isGlobalAdmin, hasFullAccess, countVisibleWithHmac,
+};

@@ -4,32 +4,52 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 
 const { stmts } = require('../db');
-const { requireAuthApi, resolvePermission, checkPermission, meetsLevel } = require('../middleware');
-const { logAudit } = require('../audit');
-const config = require('../config');
+const { requireAuthApi, resolvePermission, checkPermission, meetsLevel, isGlobalAdmin } = require('../middleware');
+const { logAudit, describePermission } = require('../audit');
 
 const router = express.Router();
 router.use(requireAuthApi);
 
-// Build the visible tree for the current user
+// Build the visible tree for the current user. A folder the user cannot see is
+// left out, but any visible folders below it are lifted up to its position, so
+// access granted deep in the tree is reachable even when a parent is hidden.
 function buildTree(user, parentId) {
   const s = stmts();
   const folders = parentId ? s.getChildFolders.all(parentId) : s.getRootFolders.all();
   const result = [];
   for (const folder of folders) {
     const level = resolvePermission(user, 'folder', folder.id);
+    const children = buildTree(user, folder.id);
     if (level !== null) {
       result.push({
         id: folder.id,
         name: folder.name,
         parent_id: folder.parent_id,
+        isRoot: !folder.parent_id,
         userLevel: level,
-        children: buildTree(user, folder.id),
+        children,
       });
+    } else {
+      result.push(...children);
     }
   }
   return result;
 }
+
+// True when the user has write on every subfolder and item below this folder.
+// Deleting cascades, so a writer must not wipe content they cannot change (or see).
+function canWriteEverythingBelow(user, folderId) {
+  const s = stmts();
+  const folderIds = [folderId, ...s.getDescendantFolderIds.all(folderId).map(r => r.id)];
+  for (const id of folderIds.slice(1)) {
+    if (!meetsLevel(resolvePermission(user, 'folder', id), 'write')) return false;
+  }
+  for (const { id } of s.getItemIdsInFolders.all(JSON.stringify(folderIds))) {
+    if (!meetsLevel(resolvePermission(user, 'item', id), 'write')) return false;
+  }
+  return true;
+}
+
 
 // GET /api/folders/tree
 router.get('/tree', (req, res) => {
@@ -65,12 +85,7 @@ router.post('/', (req, res) => {
 // DELETE /api/folders/debug/root/:id — hidden debug: delete a root folder (GLOBAL_ADMIN only)
 router.delete('/debug/root/:id', (req, res) => {
   const u = req.user;
-  const ga = config.globalAdmin;
-  const isGlobalAdmin = ga && (
-    u.username.toLowerCase() === ga ||
-    (u.memberOf || []).some(g => g.toLowerCase() === ga)
-  );
-  if (!isGlobalAdmin) return res.status(403).json({ error: 'GLOBAL_ADMIN required' });
+  if (!isGlobalAdmin(u)) return res.status(403).json({ error: 'GLOBAL_ADMIN required' });
 
   const folder = stmts().getFolderById.get(req.params.id);
   if (!folder) return res.status(404).json({ error: 'Folder not found' });
@@ -104,11 +119,14 @@ router.put('/:id', checkPermission('folder', r => r.params.id, 'write'), (req, r
   res.json({ id: req.params.id, name: name.trim() });
 });
 
-// DELETE /api/folders/:id
-router.delete('/:id', checkPermission('folder', r => r.params.id, 'admin'), (req, res) => {
+// DELETE /api/folders/:id — write on the folder and on everything inside it
+router.delete('/:id', checkPermission('folder', r => r.params.id, 'write'), (req, res) => {
   const folder = stmts().getFolderById.get(req.params.id);
   if (!folder) return res.status(404).json({ error: 'Not found' });
   if (guardRootFolder(res, folder)) return;
+  if (!canWriteEverythingBelow(req.user, folder.id)) {
+    return res.status(403).json({ error: 'This folder contains subfolders or items you do not have write access to' });
+  }
   logAudit(req, 'delete_folder', 'folder', req.params.id, folder.name);
   stmts().deleteFolder.run(req.params.id);
   stmts().deleteOrphanedPermissions.run();
@@ -135,6 +153,7 @@ router.post('/:id/permissions', checkPermission('folder', r => r.params.id, 'adm
   if (guardRootFolder(res, folder)) return;
   const id = uuidv4();
   stmts().upsertPermission.run(id, 'folder', req.params.id, subjectType, subject.trim(), level);
+  logAudit(req, 'perm_set', 'folder', folder.id, folder.name, { details: describePermission(subjectType, subject.trim(), level) });
   res.status(201).json({ ok: true });
 });
 
@@ -145,7 +164,10 @@ router.delete('/:id/permissions', checkPermission('folder', r => r.params.id, 'a
   const folder = stmts().getFolderById.get(req.params.id);
   if (!folder) return res.status(404).json({ error: 'Not found' });
   if (guardRootFolder(res, folder)) return;
-  stmts().deletePermission.run('folder', req.params.id, subjectType, subject);
+  const { changes } = stmts().deletePermission.run('folder', req.params.id, subjectType, subject);
+  if (Number(changes) > 0) {
+    logAudit(req, 'perm_remove', 'folder', folder.id, folder.name, { details: describePermission(subjectType, subject) });
+  }
   res.json({ ok: true });
 });
 
@@ -155,10 +177,25 @@ router.get('/:folderId/items', checkPermission('folder', r => r.params.folderId,
   if (!folder) return res.status(404).json({ error: 'Not found' });
   const items = stmts().getItemsByFolder.all(req.params.folderId);
   const dupHmacs = new Set(stmts().getDuplicateHmacs.all().map(r => r.password_hmac));
-  const annotated = items.map(({ password_hmac, ...item }) => ({
+
+  // Duplicates only count among items this user can see
+  const visibleByHmac = new Map();
+  function visibleIdsFor(hmac) {
+    if (!visibleByHmac.has(hmac)) {
+      visibleByHmac.set(hmac, stmts().getItemIdsByHmac.all(hmac)
+        .map(r => r.id)
+        .filter(id => resolvePermission(req.user, 'item', id) !== null));
+    }
+    return visibleByHmac.get(hmac);
+  }
+
+  const annotated = items.map(({ password_hmac, has_notes, ...item }) => ({
     ...item,
+    has_notes: Boolean(has_notes),
     userLevel: resolvePermission(req.user, 'item', item.id),
-    isDuplicate: password_hmac ? dupHmacs.has(password_hmac) : false,
+    isDuplicate: password_hmac && dupHmacs.has(password_hmac)
+      ? visibleIdsFor(password_hmac).some(id => id !== item.id)
+      : false,
   })).filter(item => item.userLevel !== null);
   res.json({ items: annotated });
 });

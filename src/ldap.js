@@ -76,4 +76,19 @@ async function searchUsers(q) {
   });
 }
 
-module.exports = { searchGroups, searchUsers };
+// All groups the user belongs to, including nested membership, via AD's
+// LDAP_MATCHING_RULE_IN_CHAIN. Throws on LDAP failure — callers must refuse login.
+async function getNestedGroupDns(userDn) {
+  const safe = escapeLdap(userDn);
+  return withClient(async (client) => {
+    const { searchEntries } = await client.search(config.ldap.groupSearchBase, {
+      scope: 'sub',
+      filter: `(&(objectClass=group)(member:1.2.840.113556.1.4.1941:=${safe}))`,
+      attributes: ['cn'],
+      paged: true,
+    });
+    return searchEntries.map(e => e.dn);
+  });
+}
+
+module.exports = { searchGroups, searchUsers, getNestedGroupDns, escapeLdap };

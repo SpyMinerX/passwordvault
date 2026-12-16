@@ -5,27 +5,27 @@ const { v4: uuidv4 } = require('uuid');
 
 const { stmts } = require('../db');
 const { encrypt, decrypt, computeHmac, scoreStrength } = require('../crypto');
-const { requireAuthApi, resolvePermission, checkPermission, meetsLevel } = require('../middleware');
-const { logAudit } = require('../audit');
+const { requireAuthApi, resolvePermission, checkPermission, countVisibleWithHmac } = require('../middleware');
+const { logAudit, describePermission } = require('../audit');
 
 const router = express.Router();
 router.use(requireAuthApi);
 
-// POST /api/items/check-password — count how many other items share this plaintext password
+// POST /api/items/check-password — how many other items *visible to this user*
+// share this plaintext password (never reveals items the user cannot see)
 router.post('/items/check-password', (req, res) => {
   const { password, excludeId } = req.body;
   if (!password || typeof password !== 'string') return res.json({ count: 0 });
-  const hmac = computeHmac(password);
-  const row = stmts().checkPasswordDup.get(hmac, excludeId || '');
-  res.json({ count: Number(row.count) });
+  res.json({ count: countVisibleWithHmac(req.user, computeHmac(password), excludeId || '') });
 });
+
 
 // GET /api/items/:id — metadata only
 router.get('/items/:id', checkPermission('item', r => r.params.id, 'read'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Not found' });
   const { encrypted_password, password_iv, encrypted_notes, notes_iv, password_hmac, ...safe } = item;
-  res.json({ item: { ...safe, userLevel: resolvePermission(req.user, 'item', item.id) } });
+  res.json({ item: { ...safe, has_notes: !!encrypted_notes, userLevel: resolvePermission(req.user, 'item', item.id) } });
 });
 
 // PUT /api/items/:id — update
@@ -33,22 +33,28 @@ router.put('/items/:id', checkPermission('item', r => r.params.id, 'write'), (re
   const item = stmts().getItemById.get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Not found' });
 
-  const { name, username, password, notes } = req.body;
+  const { name, username, password, notes, clearPassword } = req.body;
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'name is required' });
   }
 
+  // Blank password = keep the current one; clearPassword: true removes it
   let encPw = { ciphertext: item.encrypted_password, iv: item.password_iv };
   let hmac = item.password_hmac;
   let strength = item.password_strength;
-  if (password !== undefined && password !== '') {
+  if (clearPassword === true) {
+    encPw = { ciphertext: null, iv: null };
+    hmac = null;
+    strength = 'none';
+  } else if (typeof password === 'string' && password !== '') {
     encPw = encrypt(password);
     hmac = computeHmac(password);
     strength = scoreStrength(password);
   }
 
+  // Notes omitted = keep (the edit dialog only sends them once they were loaded)
   let encNotes = { ciphertext: item.encrypted_notes, iv: item.notes_iv };
-  if (notes !== undefined) encNotes = encrypt(notes);
+  if (typeof notes === 'string') encNotes = encrypt(notes);
 
   const now = new Date().toISOString();
   stmts().updateItem.run(
@@ -60,7 +66,8 @@ router.put('/items/:id', checkPermission('item', r => r.params.id, 'write'), (re
     req.params.id
   );
 
-  logAudit(req, 'edit_item', 'item', req.params.id, name.trim());
+  logAudit(req, 'edit_item', 'item', req.params.id, name.trim(),
+    clearPassword === true ? { details: 'Password removed' } : {});
   res.json({ ok: true });
 });
 
@@ -118,6 +125,7 @@ router.post('/items/:id/permissions', checkPermission('item', r => r.params.id, 
   if (!subject || typeof subject !== 'string') return res.status(400).json({ error: 'subject required' });
   const id = uuidv4();
   stmts().upsertPermission.run(id, 'item', req.params.id, subjectType, subject.trim(), level);
+  logAudit(req, 'perm_set', 'item', item.id, item.name, { details: describePermission(subjectType, subject.trim(), level) });
   res.status(201).json({ ok: true });
 });
 
@@ -127,7 +135,10 @@ router.delete('/items/:id/permissions', checkPermission('item', r => r.params.id
   if (!item) return res.status(404).json({ error: 'Not found' });
   const { subjectType, subject } = req.body;
   if (!subjectType || !subject) return res.status(400).json({ error: 'subjectType and subject required' });
-  stmts().deletePermission.run('item', req.params.id, subjectType, subject);
+  const { changes } = stmts().deletePermission.run('item', req.params.id, subjectType, subject);
+  if (Number(changes) > 0) {
+    logAudit(req, 'perm_remove', 'item', item.id, item.name, { details: describePermission(subjectType, subject) });
+  }
   res.json({ ok: true });
 });
 
