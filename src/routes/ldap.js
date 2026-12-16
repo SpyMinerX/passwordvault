@@ -15,7 +15,7 @@ router.get('/groups', async (req, res) => {
     res.json({ results });
   } catch (err) {
     console.error('LDAP group search failed:', err.message);
-    res.status(500).json({ error: 'LDAP search failed' });
+    res.status(500).json({ error: 'Verzeichnissuche fehlgeschlagen' });
   }
 });
 
@@ -27,7 +27,7 @@ router.get('/users', async (req, res) => {
     res.json({ results });
   } catch (err) {
     console.error('LDAP user search failed:', err.message);
-    res.status(500).json({ error: 'LDAP search failed' });
+    res.status(500).json({ error: 'Verzeichnissuche fehlgeschlagen' });
   }
 });
 

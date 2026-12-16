@@ -11,9 +11,9 @@ document.getElementById('pwToggle').addEventListener('click', function () {
   var input = document.getElementById('password');
   var show = input.type === 'password';
   input.type = show ? 'text' : 'password';
-  this.textContent = show ? 'Hide' : 'Show';
+  this.textContent = show ? 'Verbergen' : 'Anzeigen';
   this.setAttribute('aria-pressed', String(show));
-  this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  this.setAttribute('aria-label', show ? 'Passwort verbergen' : 'Passwort anzeigen');
 });
 
 var SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -23,7 +23,7 @@ function updateThemeIcon() {
   var dark = document.documentElement.getAttribute('data-theme') === 'dark';
   var btn = document.getElementById('theme-btn');
   btn.innerHTML = dark ? SUN : MOON;
-  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  btn.title = dark ? 'Helles Design' : 'Dunkles Design';
 }
 
 document.getElementById('theme-btn').addEventListener('click', function () {

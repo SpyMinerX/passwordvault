@@ -23,7 +23,7 @@ router.post('/items/check-password', (req, res) => {
 // GET /api/items/:id — metadata only
 router.get('/items/:id', checkPermission('item', r => r.params.id, 'read'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   const { encrypted_password, password_iv, encrypted_notes, notes_iv, password_hmac, ...safe } = item;
   res.json({ item: { ...safe, has_notes: !!encrypted_notes, userLevel: resolvePermission(req.user, 'item', item.id) } });
 });
@@ -31,11 +31,11 @@ router.get('/items/:id', checkPermission('item', r => r.params.id, 'read'), (req
 // PUT /api/items/:id — update
 router.put('/items/:id', checkPermission('item', r => r.params.id, 'write'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
 
   const { name, username, password, notes, clearPassword } = req.body;
   if (!name || typeof name !== 'string' || !name.trim()) {
-    return res.status(400).json({ error: 'name is required' });
+    return res.status(400).json({ error: 'Bitte einen Namen angeben' });
   }
 
   // Blank password = keep the current one; clearPassword: true removes it
@@ -67,14 +67,14 @@ router.put('/items/:id', checkPermission('item', r => r.params.id, 'write'), (re
   );
 
   logAudit(req, 'edit_item', 'item', req.params.id, name.trim(),
-    clearPassword === true ? { details: 'Password removed' } : {});
+    clearPassword === true ? { details: 'Passwort entfernt' } : {});
   res.json({ ok: true });
 });
 
 // DELETE /api/items/:id
 router.delete('/items/:id', checkPermission('item', r => r.params.id, 'write'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   logAudit(req, 'delete_item', 'item', req.params.id, item.name);
   stmts().deleteItem.run(req.params.id);
   stmts().deleteOrphanedPermissions.run();
@@ -84,33 +84,33 @@ router.delete('/items/:id', checkPermission('item', r => r.params.id, 'write'), 
 // GET /api/items/:id/password — reveal decrypted password
 router.get('/items/:id/password', checkPermission('item', r => r.params.id, 'read'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   try {
     const password = decrypt(item.encrypted_password, item.password_iv);
     logAudit(req, 'reveal_password', 'item', item.id, item.name);
     res.json({ password });
   } catch {
-    res.status(500).json({ error: 'Decryption failed' });
+    res.status(500).json({ error: 'Entschlüsselung fehlgeschlagen' });
   }
 });
 
 // GET /api/items/:id/notes — reveal decrypted notes
 router.get('/items/:id/notes', checkPermission('item', r => r.params.id, 'read'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   try {
     const notes = decrypt(item.encrypted_notes, item.notes_iv);
     logAudit(req, 'reveal_notes', 'item', item.id, item.name);
     res.json({ notes });
   } catch {
-    res.status(500).json({ error: 'Decryption failed' });
+    res.status(500).json({ error: 'Entschlüsselung fehlgeschlagen' });
   }
 });
 
 // GET /api/items/:id/permissions
 router.get('/items/:id/permissions', checkPermission('item', r => r.params.id, 'admin'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   const perms = stmts().getPermissionsFor.all('item', req.params.id);
   res.json({ permissions: perms });
 });
@@ -118,11 +118,11 @@ router.get('/items/:id/permissions', checkPermission('item', r => r.params.id, '
 // POST /api/items/:id/permissions
 router.post('/items/:id/permissions', checkPermission('item', r => r.params.id, 'admin'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   const { subjectType, subject, level } = req.body;
-  if (!['group', 'user'].includes(subjectType)) return res.status(400).json({ error: 'invalid subjectType' });
-  if (!['read', 'write', 'admin', 'hide'].includes(level)) return res.status(400).json({ error: 'invalid level' });
-  if (!subject || typeof subject !== 'string') return res.status(400).json({ error: 'subject required' });
+  if (!['group', 'user'].includes(subjectType)) return res.status(400).json({ error: 'Ungültiger Typ' });
+  if (!['read', 'write', 'admin', 'hide'].includes(level)) return res.status(400).json({ error: 'Ungültige Zugriffsstufe' });
+  if (!subject || typeof subject !== 'string') return res.status(400).json({ error: 'Bitte eine Person oder Gruppe auswählen' });
   const id = uuidv4();
   stmts().upsertPermission.run(id, 'item', req.params.id, subjectType, subject.trim(), level);
   logAudit(req, 'perm_set', 'item', item.id, item.name, { details: describePermission(subjectType, subject.trim(), level) });
@@ -132,9 +132,9 @@ router.post('/items/:id/permissions', checkPermission('item', r => r.params.id, 
 // DELETE /api/items/:id/permissions
 router.delete('/items/:id/permissions', checkPermission('item', r => r.params.id, 'admin'), (req, res) => {
   const item = stmts().getItemById.get(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Not found' });
+  if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   const { subjectType, subject } = req.body;
-  if (!subjectType || !subject) return res.status(400).json({ error: 'subjectType and subject required' });
+  if (!subjectType || !subject) return res.status(400).json({ error: 'Typ und Person/Gruppe fehlen' });
   const { changes } = stmts().deletePermission.run('item', req.params.id, subjectType, subject);
   if (Number(changes) > 0) {
     logAudit(req, 'perm_remove', 'item', item.id, item.name, { details: describePermission(subjectType, subject) });

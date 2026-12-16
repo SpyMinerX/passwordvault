@@ -84,7 +84,7 @@ test('write can delete a folder, but not one holding things the user cannot writ
   await grant(boss, 'item', locked, 'user', 'boss', 'admin');
   const r = await carol.del(`/api/folders/${g}`);
   assert.equal(r.status, 403);
-  assert.match(r.body.error, /write access/);
+  assert.match(r.body.error, /ohne Bearbeitungsrecht/);
 
   const h = await mkFolder(carol, rootId, 'HasReadOnlySub');
   const sub = await mkFolder(carol, h, 'ro');
@@ -119,7 +119,7 @@ test('permission changes are audited', async () => {
   const actions = entries.map(e => e.action);
   assert.ok(actions.includes('perm_set'));
   assert.ok(actions.includes('perm_remove'));
-  assert.equal(entries.find(e => e.action === 'perm_set').details, 'user alice → admin');
+  assert.equal(entries.find(e => e.action === 'perm_set').details, 'Person alice → Vollzugriff');
 });
 
 test('audit log: global admin sees everything, others only items they administer', async () => {

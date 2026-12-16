@@ -23,10 +23,14 @@ function logAudit(req, action, resourceType, resourceId, resourceName, opts = {}
   }
 }
 
-// "group CN=Finance,... → write" / "everyone → read" — details text for perm_* entries
+// Details text for perm_* entries, shown in the activity log:
+// "Gruppe CN=Finance,... → Bearbeiten" / "Alle → Ansehen"
+const SUBJECT_LABEL = { group: 'Gruppe', user: 'Person' };
+const LEVEL_LABEL = { read: 'Ansehen', write: 'Bearbeiten', admin: 'Vollzugriff', hide: 'Kein Zugriff' };
+
 function describePermission(subjectType, subject, level) {
-  const who = subject === '*' ? 'everyone' : `${subjectType} ${subject}`;
-  return level ? `${who} → ${level}` : who;
+  const who = subject === '*' ? 'Alle' : `${SUBJECT_LABEL[subjectType] || subjectType} ${subject}`;
+  return level ? `${who} → ${LEVEL_LABEL[level] || level}` : who;
 }
 
 module.exports = { logAudit, describePermission };

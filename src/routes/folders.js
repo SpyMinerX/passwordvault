@@ -61,18 +61,18 @@ router.get('/tree', (req, res) => {
 router.post('/', (req, res) => {
   const { name, parentId } = req.body;
   if (!name || typeof name !== 'string' || !name.trim()) {
-    return res.status(400).json({ error: 'name is required' });
+    return res.status(400).json({ error: 'Bitte einen Namen angeben' });
   }
 
   if (!parentId) {
-    return res.status(403).json({ error: 'Root folder creation is disabled — only the system root exists' });
+    return res.status(403).json({ error: 'Weitere Stammordner können nicht angelegt werden' });
   }
 
   if (parentId) {
     const level = resolvePermission(req.user, 'folder', parentId);
-    if (!meetsLevel(level, 'write')) return res.status(403).json({ error: 'Forbidden' });
+    if (!meetsLevel(level, 'write')) return res.status(403).json({ error: 'Keine Berechtigung' });
     const parent = stmts().getFolderById.get(parentId);
-    if (!parent) return res.status(404).json({ error: 'Parent folder not found' });
+    if (!parent) return res.status(404).json({ error: 'Übergeordneter Ordner nicht gefunden' });
   }
 
   const id = uuidv4();
@@ -85,11 +85,11 @@ router.post('/', (req, res) => {
 // DELETE /api/folders/debug/root/:id — hidden debug: delete a root folder (GLOBAL_ADMIN only)
 router.delete('/debug/root/:id', (req, res) => {
   const u = req.user;
-  if (!isGlobalAdmin(u)) return res.status(403).json({ error: 'GLOBAL_ADMIN required' });
+  if (!isGlobalAdmin(u)) return res.status(403).json({ error: 'Nur für GLOBAL_ADMIN' });
 
   const folder = stmts().getFolderById.get(req.params.id);
-  if (!folder) return res.status(404).json({ error: 'Folder not found' });
-  if (folder.parent_id) return res.status(400).json({ error: 'Not a root folder — use the normal delete for subfolders' });
+  if (!folder) return res.status(404).json({ error: 'Ordner nicht gefunden' });
+  if (folder.parent_id) return res.status(400).json({ error: 'Kein Stammordner – Unterordner bitte normal löschen' });
 
   logAudit(req, 'delete_folder', 'folder', folder.id, folder.name);
   stmts().deleteFolder.run(req.params.id);
@@ -99,7 +99,7 @@ router.delete('/debug/root/:id', (req, res) => {
 
 function guardRootFolder(res, folder) {
   if (!folder.parent_id) {
-    res.status(403).json({ error: 'The root folder cannot be modified' });
+    res.status(403).json({ error: 'Der Stammordner kann nicht geändert werden' });
     return true;
   }
   return false;
@@ -109,10 +109,10 @@ function guardRootFolder(res, folder) {
 router.put('/:id', checkPermission('folder', r => r.params.id, 'write'), (req, res) => {
   const { name } = req.body;
   if (!name || typeof name !== 'string' || !name.trim()) {
-    return res.status(400).json({ error: 'name is required' });
+    return res.status(400).json({ error: 'Bitte einen Namen angeben' });
   }
   const folder = stmts().getFolderById.get(req.params.id);
-  if (!folder) return res.status(404).json({ error: 'Not found' });
+  if (!folder) return res.status(404).json({ error: 'Nicht gefunden' });
   if (guardRootFolder(res, folder)) return;
   stmts().updateFolder.run(name.trim(), req.params.id);
   logAudit(req, 'rename_folder', 'folder', req.params.id, name.trim());
@@ -122,10 +122,10 @@ router.put('/:id', checkPermission('folder', r => r.params.id, 'write'), (req, r
 // DELETE /api/folders/:id — write on the folder and on everything inside it
 router.delete('/:id', checkPermission('folder', r => r.params.id, 'write'), (req, res) => {
   const folder = stmts().getFolderById.get(req.params.id);
-  if (!folder) return res.status(404).json({ error: 'Not found' });
+  if (!folder) return res.status(404).json({ error: 'Nicht gefunden' });
   if (guardRootFolder(res, folder)) return;
   if (!canWriteEverythingBelow(req.user, folder.id)) {
-    return res.status(403).json({ error: 'This folder contains subfolders or items you do not have write access to' });
+    return res.status(403).json({ error: 'Der Ordner enthält Unterordner oder Einträge ohne Bearbeitungsrecht – Löschen nicht möglich' });
   }
   logAudit(req, 'delete_folder', 'folder', req.params.id, folder.name);
   stmts().deleteFolder.run(req.params.id);
@@ -136,7 +136,7 @@ router.delete('/:id', checkPermission('folder', r => r.params.id, 'write'), (req
 // GET /api/folders/:id/permissions
 router.get('/:id/permissions', checkPermission('folder', r => r.params.id, 'admin'), (req, res) => {
   const folder = stmts().getFolderById.get(req.params.id);
-  if (!folder) return res.status(404).json({ error: 'Not found' });
+  if (!folder) return res.status(404).json({ error: 'Nicht gefunden' });
   if (guardRootFolder(res, folder)) return;
   const perms = stmts().getPermissionsFor.all('folder', req.params.id);
   res.json({ permissions: perms });
@@ -145,11 +145,11 @@ router.get('/:id/permissions', checkPermission('folder', r => r.params.id, 'admi
 // POST /api/folders/:id/permissions
 router.post('/:id/permissions', checkPermission('folder', r => r.params.id, 'admin'), (req, res) => {
   const { subjectType, subject, level } = req.body;
-  if (!['group', 'user'].includes(subjectType)) return res.status(400).json({ error: 'invalid subjectType' });
-  if (!['read', 'write', 'admin', 'hide'].includes(level)) return res.status(400).json({ error: 'invalid level' });
-  if (!subject || typeof subject !== 'string') return res.status(400).json({ error: 'subject required' });
+  if (!['group', 'user'].includes(subjectType)) return res.status(400).json({ error: 'Ungültiger Typ' });
+  if (!['read', 'write', 'admin', 'hide'].includes(level)) return res.status(400).json({ error: 'Ungültige Zugriffsstufe' });
+  if (!subject || typeof subject !== 'string') return res.status(400).json({ error: 'Bitte eine Person oder Gruppe auswählen' });
   const folder = stmts().getFolderById.get(req.params.id);
-  if (!folder) return res.status(404).json({ error: 'Not found' });
+  if (!folder) return res.status(404).json({ error: 'Nicht gefunden' });
   if (guardRootFolder(res, folder)) return;
   const id = uuidv4();
   stmts().upsertPermission.run(id, 'folder', req.params.id, subjectType, subject.trim(), level);
@@ -160,9 +160,9 @@ router.post('/:id/permissions', checkPermission('folder', r => r.params.id, 'adm
 // DELETE /api/folders/:id/permissions
 router.delete('/:id/permissions', checkPermission('folder', r => r.params.id, 'admin'), (req, res) => {
   const { subjectType, subject } = req.body;
-  if (!subjectType || !subject) return res.status(400).json({ error: 'subjectType and subject required' });
+  if (!subjectType || !subject) return res.status(400).json({ error: 'Typ und Person/Gruppe fehlen' });
   const folder = stmts().getFolderById.get(req.params.id);
-  if (!folder) return res.status(404).json({ error: 'Not found' });
+  if (!folder) return res.status(404).json({ error: 'Nicht gefunden' });
   if (guardRootFolder(res, folder)) return;
   const { changes } = stmts().deletePermission.run('folder', req.params.id, subjectType, subject);
   if (Number(changes) > 0) {
@@ -174,7 +174,7 @@ router.delete('/:id/permissions', checkPermission('folder', r => r.params.id, 'a
 // GET /api/folders/:folderId/items — list items (no secrets)
 router.get('/:folderId/items', checkPermission('folder', r => r.params.folderId, 'read'), (req, res) => {
   const folder = stmts().getFolderById.get(req.params.folderId);
-  if (!folder) return res.status(404).json({ error: 'Not found' });
+  if (!folder) return res.status(404).json({ error: 'Nicht gefunden' });
   const items = stmts().getItemsByFolder.all(req.params.folderId);
   const dupHmacs = new Set(stmts().getDuplicateHmacs.all().map(r => r.password_hmac));
 
@@ -203,11 +203,11 @@ router.get('/:folderId/items', checkPermission('folder', r => r.params.folderId,
 // POST /api/folders/:folderId/items — create item
 router.post('/:folderId/items', checkPermission('folder', r => r.params.folderId, 'write'), (req, res) => {
   const folder = stmts().getFolderById.get(req.params.folderId);
-  if (!folder) return res.status(404).json({ error: 'Not found' });
+  if (!folder) return res.status(404).json({ error: 'Nicht gefunden' });
 
   const { name, username, password, notes } = req.body;
   if (!name || typeof name !== 'string' || !name.trim()) {
-    return res.status(400).json({ error: 'name is required' });
+    return res.status(400).json({ error: 'Bitte einen Namen angeben' });
   }
 
   const { encrypt, computeHmac, scoreStrength } = require('../crypto');

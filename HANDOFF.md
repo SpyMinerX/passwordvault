@@ -78,15 +78,15 @@ passwordvault/
 - Duplicate checks (`/api/items/check-password`, `isDuplicate` in listings) only count entries the user can see (`countVisibleWithHmac`).
 
 ### Activity log: `src/audit.js` + `routes/audit.js`
-- Actions: `reveal_password`, `reveal_notes`, `create/edit/delete_item`, `create/rename/delete_folder`, `perm_set`, `perm_remove`, `login`, `logout`, `login_failed`, `login_locked`, `login_denied`, `login_error`, `login_emergency`. `details` holds the extra text (e.g. `user alice → admin`).
+- Actions: `reveal_password`, `reveal_notes`, `create/edit/delete_item`, `create/rename/delete_folder`, `perm_set`, `perm_remove`, `login`, `logout`, `login_failed`, `login_locked`, `login_denied`, `login_error`, `login_emergency`. `details` holds the extra text (e.g. `Person alice → Vollzugriff`).
 - `GET /api/audit`: global admin or emergency sign-ins get everything (`scope: 'all'`). Everyone else gets entries for *existing* entries they administer (`scope: 'items'`).
-- The edit dialog does not fetch notes. They are fetched (and logged as `reveal_notes`) only when the user clicks "Show notes"; until then the PUT omits `notes` and the server keeps the stored ones.
+- The edit dialog does not fetch notes. They are fetched (and logged as `reveal_notes`) only when the user clicks "Notizen anzeigen"; until then the PUT omits `notes` and the server keeps the stored ones.
 
 ### Frontend: `src/public/js/app.js`
 - Plain script, no build step. Dynamic markup uses DOM APIs or `escHtml()` plus `addEventListener`. **Do not** build inline `onclick="…'${data}'…"` handlers: the old `escAttr` did exactly that and allowed stored XSS through entry usernames.
 - Static markup in `app.ejs` still uses `onclick="fn()"` calling globals, so CSP keeps `'unsafe-inline'` for scripts. Removing it means moving those to listeners too.
 - Icons are inline SVG (`ICONS` / `icon()`); `<span data-icon="…">` placeholders in the template are replaced on load.
-- Levels are shown in plain words: Can view / Can edit / Full control / No access.
+- The UI is in German (`lang="de"`, dates in `de-DE`). Levels are shown as Kann ansehen / Kann bearbeiten / Vollzugriff / Kein Zugriff. API error messages and activity-log `details` are German too; the console helpers in debug.js stay English.
 
 ### Root folder
 - `parent_id IS NULL`; seeded idempotently with `*: write`; cannot be renamed, deleted or have its ACL changed (`guardRootFolder`). `window.__debug` (debug.js, global admin only) can delete root folders through `DELETE /api/folders/debug/root/:id`.

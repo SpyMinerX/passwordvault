@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -18,42 +18,42 @@
 
 <header class="topbar">
   <div class="brand">
-    <button class="icon-btn menu-btn" onclick="toggleMobileTree()" aria-label="Show folders"><span data-icon="menu"></span></button>
+    <button class="icon-btn menu-btn" onclick="toggleMobileTree()" aria-label="Ordner anzeigen"><span data-icon="menu"></span></button>
     <span class="brand-mark"><span data-icon="lock"></span></span>
     PasswordVault
   </div>
   <div class="topbar-actions">
     <div class="user-chip">
-      <% if (user.isEmergency) { %><span class="emergency-pill">Emergency access</span><% } %>
+      <% if (user.isEmergency) { %><span class="emergency-pill">Notfallzugang</span><% } %>
       <span class="avatar" aria-hidden="true"><%= (user.displayName || user.username || '?').trim().charAt(0).toUpperCase() %></span>
       <span class="user-name"><%= user.displayName || user.username %></span>
     </div>
-    <button class="btn btn-quiet btn-sm" onclick="openAuditLog()" title="See who did what"><span data-icon="activity"></span><span class="label">Activity</span></button>
-    <button id="theme-btn" class="icon-btn" onclick="toggleTheme()" aria-label="Switch light or dark mode"></button>
-    <a href="/logout" class="btn btn-quiet btn-sm" title="Sign out"><span data-icon="logout"></span><span class="label">Sign out</span></a>
+    <button class="btn btn-quiet btn-sm" onclick="openAuditLog()" title="Wer hat was gemacht"><span data-icon="activity"></span><span class="label">Aktivität</span></button>
+    <button id="theme-btn" class="icon-btn" onclick="toggleTheme()" aria-label="Design wechseln"></button>
+    <a href="/logout" class="btn btn-quiet btn-sm" title="Abmelden"><span data-icon="logout"></span><span class="label">Abmelden</span></a>
   </div>
 </header>
 
 <div id="treeOverlay" class="tree-overlay" onclick="closeMobileTree()"></div>
 <div class="layout">
   <aside class="sidebar">
-    <div class="sidebar-title">Folders</div>
-    <nav class="tree-scroll" id="treeScroll" aria-label="Folders">
-      <div class="tree-empty" id="treeEmpty" hidden>You don't have access to any folders yet.</div>
+    <div class="sidebar-title">Ordner</div>
+    <nav class="tree-scroll" id="treeScroll" aria-label="Ordner">
+      <div class="tree-empty" id="treeEmpty" hidden>Noch kein Zugriff auf einen Ordner.</div>
       <div id="treeContent"></div>
     </nav>
   </aside>
 
   <main class="main">
     <div class="main-header">
-      <div class="crumbs" id="breadcrumb"><span class="muted">Pick a folder to get started</span></div>
+      <div class="crumbs" id="breadcrumb"><span class="muted">Ordner auswählen, um loszulegen</span></div>
       <div class="header-actions" id="contentActions" hidden>
         <div class="search">
           <span data-icon="search"></span>
-          <input type="search" id="filterInput" placeholder="Search this folder" oninput="applyFilter()" aria-label="Search this folder">
+          <input type="search" id="filterInput" placeholder="Ordner durchsuchen" oninput="applyFilter()" aria-label="Diesen Ordner durchsuchen">
         </div>
-        <button class="btn btn-secondary" id="btnNewFolder" onclick="openCreateFolder(state.folderId)"><span data-icon="folderPlus"></span>New folder</button>
-        <button class="btn btn-primary" id="btnNewItem" onclick="openCreateItem()"><span data-icon="plus"></span>New entry</button>
+        <button class="btn btn-secondary" id="btnNewFolder" onclick="openCreateFolder(state.folderId)"><span data-icon="folderPlus"></span>Neuer Ordner</button>
+        <button class="btn btn-primary" id="btnNewItem" onclick="openCreateItem()"><span data-icon="plus"></span>Neuer Eintrag</button>
       </div>
     </div>
 
@@ -61,13 +61,13 @@
       <div class="list-area" id="contentScroll">
         <div class="empty-state">
           <span data-icon="folder" data-icon-class="i-lg"></span>
-          <h3>Welcome</h3>
-          <p>Choose a folder on the left to see the passwords stored in it.</p>
+          <h3>Willkommen</h3>
+          <p>Links einen Ordner auswählen, um die darin gespeicherten Passwörter zu sehen.</p>
         </div>
       </div>
 
-      <section class="detail-panel" id="detailPanel" aria-label="Selected entry">
-        <div class="detail-empty" id="detailEmpty">Select an entry to see its details</div>
+      <section class="detail-panel" id="detailPanel" aria-label="Ausgewählter Eintrag">
+        <div class="detail-empty" id="detailEmpty">Eintrag auswählen, um Details zu sehen</div>
         <div class="detail-content" id="detailContent" hidden>
           <div class="detail-head">
             <div class="detail-title" id="detailTitle"></div>
@@ -75,37 +75,37 @@
           </div>
           <div class="detail-grid">
             <div>
-              <div class="field-label">Username</div>
+              <div class="field-label">Benutzername</div>
               <div class="field-row">
                 <span class="field-value mono" id="detailUsername"></span>
-                <button class="icon-btn" id="detailCopyUser" onclick="copyUsernameFromDetail()" title="Copy username" aria-label="Copy username"><span data-icon="copy"></span></button>
+                <button class="icon-btn" id="detailCopyUser" onclick="copyUsernameFromDetail()" title="Benutzername kopieren" aria-label="Benutzername kopieren"><span data-icon="copy"></span></button>
               </div>
             </div>
             <div>
-              <div class="field-label">Password</div>
+              <div class="field-label">Passwort</div>
               <div class="field-row">
                 <span class="field-value dots">••••••••••</span>
-                <button class="btn btn-quiet btn-sm" onclick="revealPasswordFromDetail()"><span data-icon="eye"></span>Show</button>
-                <button class="btn btn-quiet btn-sm" onclick="copyPasswordFromDetail()"><span data-icon="copy"></span>Copy</button>
+                <button class="btn btn-quiet btn-sm" onclick="revealPasswordFromDetail()"><span data-icon="eye"></span>Anzeigen</button>
+                <button class="btn btn-quiet btn-sm" onclick="copyPasswordFromDetail()"><span data-icon="copy"></span>Kopieren</button>
               </div>
             </div>
             <div>
-              <div class="field-label">Password health</div>
+              <div class="field-label">Passwortqualität</div>
               <div class="field-row"><span class="health-text" id="detailHealth"></span></div>
             </div>
             <div>
-              <div class="field-label">Notes</div>
+              <div class="field-label">Notizen</div>
               <div class="field-row">
                 <span class="field-meta" id="detailNotesState"></span>
-                <button class="btn btn-quiet btn-sm" id="detailNotesBtn" onclick="revealNotesFromDetail()"><span data-icon="note"></span>Show notes</button>
+                <button class="btn btn-quiet btn-sm" id="detailNotesBtn" onclick="revealNotesFromDetail()"><span data-icon="note"></span>Notizen anzeigen</button>
               </div>
             </div>
             <div>
-              <div class="field-label">Last changed</div>
+              <div class="field-label">Zuletzt geändert</div>
               <div class="field-meta" id="detailModified"></div>
             </div>
             <div>
-              <div class="field-label">Created</div>
+              <div class="field-label">Erstellt</div>
               <div class="field-meta" id="detailCreated"></div>
             </div>
           </div>
@@ -119,22 +119,22 @@
   &copy; <%= new Date().getFullYear() %> <a href="https://spyminer.dev" target="_blank" rel="noopener">SpyMiner</a> (Vincent Engelbrecht)
 </footer>
 
-<!-- Folder (create / rename) -->
+<!-- Ordner (anlegen / umbenennen) -->
 <div class="modal-backdrop hidden" id="folderModal" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle">
   <div class="modal modal-sm">
     <div class="modal-header">
-      <h2 id="folderModalTitle">New folder</h2>
-      <button class="icon-btn" onclick="closeModal('folderModal')" aria-label="Close"><span data-icon="x"></span></button>
+      <h2 id="folderModalTitle">Neuer Ordner</h2>
+      <button class="icon-btn" onclick="closeModal('folderModal')" aria-label="Schließen"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body">
       <div class="flash" id="folderModalFlash"></div>
-      <label for="folderName">Folder name</label>
-      <input type="text" id="folderName" placeholder="For example: Finance" maxlength="120">
+      <label for="folderName">Ordnername</label>
+      <input type="text" id="folderName" placeholder="z. B. Finanzen" maxlength="120">
       <div class="hint" id="folderModalHint"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-quiet" onclick="closeModal('folderModal')">Cancel</button>
-      <button class="btn btn-primary" id="folderModalSave" onclick="saveFolderModal()">Create folder</button>
+      <button class="btn btn-quiet" onclick="closeModal('folderModal')">Abbrechen</button>
+      <button class="btn btn-primary" id="folderModalSave" onclick="saveFolderModal()">Ordner anlegen</button>
     </div>
   </div>
 </div>
@@ -143,31 +143,31 @@
 <div class="modal-backdrop hidden" id="itemModal" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
   <div class="modal">
     <div class="modal-header">
-      <h2 id="itemModalTitle">New entry</h2>
-      <button class="icon-btn" onclick="closeModal('itemModal')" aria-label="Close"><span data-icon="x"></span></button>
+      <h2 id="itemModalTitle">Neuer Eintrag</h2>
+      <button class="icon-btn" onclick="closeModal('itemModal')" aria-label="Schließen"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body">
       <div class="flash" id="itemModalFlash"></div>
       <div class="form-group">
-        <label for="itemName">Name</label>
-        <input type="text" id="itemName" placeholder="What is this login for? e.g. Firewall admin" maxlength="200">
+        <label for="itemName">Bezeichnung</label>
+        <input type="text" id="itemName" placeholder="Wofür ist der Zugang? z. B. Firewall-Admin" maxlength="200">
       </div>
       <div class="form-group">
-        <label for="itemUsername">Username</label>
-        <input type="text" id="itemUsername" placeholder="e.g. admin or name@example.com" maxlength="300" autocomplete="off">
+        <label for="itemUsername">Benutzername</label>
+        <input type="text" id="itemUsername" placeholder="z. B. admin oder name@beispiel.de" maxlength="300" autocomplete="off">
       </div>
       <div class="form-group">
         <div class="label-row">
-          <label for="itemPassword" id="itemPasswordLabel">Password</label>
-          <button type="button" class="btn btn-quiet btn-sm" onclick="generatePassword()"><span data-icon="refresh"></span>Create a strong one</button>
+          <label for="itemPassword" id="itemPasswordLabel">Passwort</label>
+          <button type="button" class="btn btn-quiet btn-sm" onclick="generatePassword()"><span data-icon="refresh"></span>Sicheres Passwort erzeugen</button>
         </div>
         <div class="pw-wrap">
-          <input type="password" id="itemPassword" placeholder="Type or generate a password" autocomplete="new-password" oninput="onPasswordInput()">
-          <button class="icon-btn" type="button" onclick="togglePw('itemPassword', this)" aria-label="Show password"><span data-icon="eye"></span></button>
+          <input type="password" id="itemPassword" placeholder="Passwort eingeben oder erzeugen" autocomplete="new-password" oninput="onPasswordInput()">
+          <button class="icon-btn" type="button" onclick="togglePw('itemPassword', this)" aria-label="Passwort anzeigen"><span data-icon="eye"></span></button>
         </div>
-        <div class="hint" id="itemPasswordHint" hidden>Leave empty to keep the current password.</div>
+        <div class="hint" id="itemPasswordHint" hidden>Leer lassen, um das bisherige Passwort zu behalten.</div>
         <label class="checkbox" id="clearPasswordRow" hidden>
-          <input type="checkbox" id="clearPassword" onchange="onClearPasswordChange()"> Remove the saved password
+          <input type="checkbox" id="clearPassword" onchange="onClearPasswordChange()"> Gespeichertes Passwort entfernen
         </label>
         <div class="pw-feedback" id="pwFeedback" hidden>
           <div class="meter"><div class="meter-bar" id="pwStrengthBar"></div></div>
@@ -176,143 +176,143 @@
         </div>
       </div>
       <div class="form-group">
-        <label for="itemNotes">Notes <span class="muted">(encrypted)</span></label>
+        <label for="itemNotes">Notizen <span class="muted">(verschlüsselt)</span></label>
         <div class="notes-locked" id="notesLocked" hidden>
-          <span>This entry has notes. Opening them is recorded in the activity log.</span>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="loadNotesForEdit()"><span data-icon="note"></span>Show notes</button>
+          <span>Dieser Eintrag hat Notizen. Das Öffnen wird im Aktivitätsprotokoll vermerkt.</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="loadNotesForEdit()"><span data-icon="note"></span>Notizen anzeigen</button>
         </div>
-        <textarea id="itemNotes" placeholder="Anything else worth knowing: URLs, recovery codes, who to ask…"></textarea>
+        <textarea id="itemNotes" placeholder="Was sonst wichtig ist: URLs, Wiederherstellungscodes, Ansprechpartner …"></textarea>
       </div>
       <div id="itemPermSection" hidden>
         <hr class="divider">
         <div class="label-row">
-          <label>Who has access</label>
-          <button class="btn btn-secondary btn-sm" onclick="openItemPermsFromModal()"><span data-icon="users"></span>Manage</button>
+          <label>Wer hat Zugriff</label>
+          <button class="btn btn-secondary btn-sm" onclick="openItemPermsFromModal()"><span data-icon="users"></span>Verwalten</button>
         </div>
         <div class="perm-list" id="itemPermInlineList"></div>
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-quiet" onclick="closeModal('itemModal')">Cancel</button>
-      <button class="btn btn-primary" id="itemModalSave" onclick="saveItemModal()">Save entry</button>
+      <button class="btn btn-quiet" onclick="closeModal('itemModal')">Abbrechen</button>
+      <button class="btn btn-primary" id="itemModalSave" onclick="saveItemModal()">Eintrag speichern</button>
     </div>
   </div>
 </div>
 
-<!-- Reveal password / notes -->
+<!-- Passwort / Notizen anzeigen -->
 <div class="modal-backdrop hidden" id="revealModal" role="dialog" aria-modal="true" aria-labelledby="revealModalTitle">
   <div class="modal">
     <div class="modal-header">
-      <h2 id="revealModalTitle">Password</h2>
-      <button class="icon-btn" onclick="closeReveal()" aria-label="Close"><span data-icon="x"></span></button>
+      <h2 id="revealModalTitle">Passwort</h2>
+      <button class="icon-btn" onclick="closeReveal()" aria-label="Schließen"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body">
       <div class="reveal-box mono" id="revealText"></div>
       <div class="reveal-foot">
         <span class="countdown" id="revealCountdown"></span>
-        <button class="btn btn-secondary btn-sm" onclick="copyReveal()"><span data-icon="copy"></span>Copy</button>
+        <button class="btn btn-secondary btn-sm" onclick="copyReveal()"><span data-icon="copy"></span>Kopieren</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Permissions -->
+<!-- Berechtigungen -->
 <div class="modal-backdrop hidden" id="permModal" role="dialog" aria-modal="true" aria-labelledby="permModalTitle">
   <div class="modal">
     <div class="modal-header">
-      <h2 id="permModalTitle">Who has access</h2>
-      <button class="icon-btn" onclick="closeModal('permModal')" aria-label="Close"><span data-icon="x"></span></button>
+      <h2 id="permModalTitle">Wer hat Zugriff</h2>
+      <button class="icon-btn" onclick="closeModal('permModal')" aria-label="Schließen"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body">
       <div class="flash" id="permModalFlash"></div>
       <div class="perm-list" id="permList"></div>
       <hr class="divider">
-      <div class="section-title">Give someone access</div>
+      <div class="section-title">Zugriff vergeben</div>
       <div class="form-row">
         <div class="form-group">
-          <label for="permSubjectType">Who</label>
+          <label for="permSubjectType">Für</label>
           <select id="permSubjectType" onchange="onPermTypeChange()">
-            <option value="group">A group</option>
-            <option value="user">A person</option>
-            <option value="everyone">Everyone</option>
+            <option value="group">Gruppe</option>
+            <option value="user">Person</option>
+            <option value="everyone">Alle</option>
           </select>
         </div>
         <div class="form-group grow">
           <label for="permSubject">Name</label>
-          <input type="text" id="permSubject" placeholder="Start typing a group name" autocomplete="off" oninput="onPermSubjectInput()">
+          <input type="text" id="permSubject" placeholder="Gruppenname eingeben" autocomplete="off" oninput="onPermSubjectInput()">
           <div id="permSuggestions" class="sug-box hidden"></div>
         </div>
         <div class="form-group">
-          <label for="permLevel">Can…</label>
+          <label for="permLevel">Darf …</label>
           <select id="permLevel">
-            <option value="read">View</option>
-            <option value="write">Edit</option>
-            <option value="admin">Full control</option>
-            <option value="hide">No access (hide)</option>
+            <option value="read">Ansehen</option>
+            <option value="write">Bearbeiten</option>
+            <option value="admin">Vollzugriff</option>
+            <option value="hide">Kein Zugriff (ausblenden)</option>
           </select>
         </div>
       </div>
-      <p class="hint">View: see and copy passwords. Edit: also add, change and delete. Full control: also decide who has access. No access: hides it, even if a parent folder allows it.</p>
+      <p class="hint">Ansehen: Passwörter sehen und kopieren. Bearbeiten: zusätzlich anlegen, ändern und löschen. Vollzugriff: zusätzlich festlegen, wer Zugriff hat. Kein Zugriff: blendet es aus, auch wenn ein übergeordneter Ordner Zugriff gibt.</p>
       <div class="modal-footer">
-        <button class="btn btn-primary" onclick="addPermission()"><span data-icon="plus"></span>Give access</button>
+        <button class="btn btn-primary" onclick="addPermission()"><span data-icon="plus"></span>Zugriff vergeben</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Activity log -->
+<!-- Aktivitätsprotokoll -->
 <div class="modal-backdrop hidden" id="auditModal" role="dialog" aria-modal="true" aria-labelledby="auditModalTitle">
   <div class="modal modal-wide">
     <div class="modal-header">
-      <h2 id="auditModalTitle">Activity</h2>
-      <button class="icon-btn" onclick="closeModal('auditModal')" aria-label="Close"><span data-icon="x"></span></button>
+      <h2 id="auditModalTitle">Aktivität</h2>
+      <button class="icon-btn" onclick="closeModal('auditModal')" aria-label="Schließen"><span data-icon="x"></span></button>
     </div>
     <div class="audit-toolbar" id="auditFilterRow">
-      <select id="auditFilter" onchange="renderAuditEntries()" aria-label="Filter by action">
-        <option value="">Everything</option>
-        <option value="reveal_password">Passwords viewed</option>
-        <option value="reveal_notes">Notes viewed</option>
-        <option value="create_item">Entries added</option>
-        <option value="edit_item">Entries changed</option>
-        <option value="delete_item">Entries deleted</option>
-        <option value="perm_set">Access given</option>
-        <option value="perm_remove">Access removed</option>
-        <option value="create_folder">Folders added</option>
-        <option value="rename_folder">Folders renamed</option>
-        <option value="delete_folder">Folders deleted</option>
-        <option value="login">Sign-ins</option>
-        <option value="login_failed">Failed sign-ins</option>
-        <option value="login_locked">Locked sign-ins</option>
-        <option value="login_emergency">Emergency sign-ins</option>
-        <option value="logout">Sign-outs</option>
+      <select id="auditFilter" onchange="renderAuditEntries()" aria-label="Nach Aktion filtern">
+        <option value="">Alles</option>
+        <option value="reveal_password">Passwort angezeigt</option>
+        <option value="reveal_notes">Notizen angezeigt</option>
+        <option value="create_item">Eintrag angelegt</option>
+        <option value="edit_item">Eintrag geändert</option>
+        <option value="delete_item">Eintrag gelöscht</option>
+        <option value="perm_set">Zugriff vergeben</option>
+        <option value="perm_remove">Zugriff entzogen</option>
+        <option value="create_folder">Ordner angelegt</option>
+        <option value="rename_folder">Ordner umbenannt</option>
+        <option value="delete_folder">Ordner gelöscht</option>
+        <option value="login">Anmeldungen</option>
+        <option value="login_failed">Fehlgeschlagene Anmeldungen</option>
+        <option value="login_locked">Gesperrte Anmeldungen</option>
+        <option value="login_emergency">Notfall-Anmeldungen</option>
+        <option value="logout">Abmeldungen</option>
       </select>
       <span class="audit-scope" id="auditScope"></span>
       <span class="audit-scope" id="auditCount"></span>
     </div>
     <div class="audit-body">
       <table>
-        <thead><tr><th>When</th><th>Who</th><th>What</th><th>Entry / folder</th><th>From</th></tr></thead>
+        <thead><tr><th>Wann</th><th>Wer</th><th>Was</th><th>Eintrag / Ordner</th><th>Von</th></tr></thead>
         <tbody id="auditBody"></tbody>
       </table>
-      <div class="audit-status" id="auditLoading">Loading…</div>
+      <div class="audit-status" id="auditLoading">Wird geladen …</div>
       <div class="audit-status" id="auditEmpty" hidden></div>
     </div>
     <div class="audit-pager">
-      <button class="btn btn-secondary btn-sm" id="auditPrevBtn" onclick="auditPrev()">Newer</button>
+      <button class="btn btn-secondary btn-sm" id="auditPrevBtn" onclick="auditPrev()">Neuere</button>
       <span id="auditPageInfo"></span>
-      <button class="btn btn-secondary btn-sm" id="auditNextBtn" onclick="auditNext()">Older</button>
+      <button class="btn btn-secondary btn-sm" id="auditNextBtn" onclick="auditNext()">Ältere</button>
     </div>
   </div>
 </div>
 
-<!-- Confirm -->
+<!-- Bestätigung -->
 <div class="modal-backdrop hidden" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
   <div class="modal modal-sm">
     <div class="modal-header"><h2 id="confirmTitle"></h2></div>
     <div class="modal-body"><p class="modal-text" id="confirmText"></p></div>
     <div class="modal-footer">
-      <button class="btn btn-quiet" id="confirmCancel">Cancel</button>
-      <button class="btn btn-danger" id="confirmOk">Delete</button>
+      <button class="btn btn-quiet" id="confirmCancel">Abbrechen</button>
+      <button class="btn btn-danger" id="confirmOk">Löschen</button>
     </div>
   </div>
 </div>

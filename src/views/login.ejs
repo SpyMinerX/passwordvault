@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <script src="/js/theme-init.js"></script>
-  <title>Sign in · PasswordVault</title>
+  <title>Anmeldung · PasswordVault</title>
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#6366f1">
   <link rel="stylesheet" href="/css/login.css">
@@ -16,35 +16,35 @@
         <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
       </div>
       <h1>PasswordVault</h1>
-      <p>Sign in with your Windows account</p>
+      <p>Mit Domänenkonto anmelden</p>
     </div>
 
     <% if (error === 'invalid') { %>
-      <div class="error" role="alert">That username or password didn't work. Please try again.</div>
+      <div class="error" role="alert">Benutzername oder Passwort ist falsch. Bitte erneut versuchen.</div>
     <% } else if (error === 'group') { %>
-      <div class="error" role="alert">Your account isn't allowed to use PasswordVault. Ask IT to add you.</div>
+      <div class="error" role="alert">Dieses Konto ist für PasswordVault nicht freigegeben. Bitte an die IT wenden.</div>
     <% } else if (error === 'groups') { %>
-      <div class="error" role="alert">We couldn't check your group memberships right now, so you can't sign in. Please try again shortly.</div>
+      <div class="error" role="alert">Die Gruppenmitgliedschaften konnten gerade nicht geprüft werden, daher ist keine Anmeldung möglich. Bitte gleich noch einmal versuchen.</div>
     <% } else if (error === 'locked') { %>
-      <div class="error" role="alert">Too many failed attempts. Sign-in is paused for 15 minutes.</div>
+      <div class="error" role="alert">Zu viele Fehlversuche. Die Anmeldung ist für 15 Minuten gesperrt.</div>
     <% } else if (error === 'connect') { %>
-      <div class="error" role="alert">The sign-in server can't be reached. Please try again later.</div>
+      <div class="error" role="alert">Der Anmeldeserver ist nicht erreichbar. Bitte später erneut versuchen.</div>
     <% } %>
 
     <form method="POST" action="/login">
       <input type="hidden" name="returnTo" value="<%= returnTo %>">
       <input type="hidden" name="returnHash" id="returnHash" value="">
-      <label for="username">Username</label>
-      <input type="text" id="username" name="username" placeholder="e.g. jsmith" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required>
-      <label for="password">Password</label>
+      <label for="username">Benutzername</label>
+      <input type="text" id="username" name="username" placeholder="z. B. MuellerH" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required>
+      <label for="password">Passwort</label>
       <div class="pw-wrap">
-        <input type="password" id="password" name="password" placeholder="Your Windows password" autocomplete="current-password" required>
-        <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password" aria-pressed="false">Show</button>
+        <input type="password" id="password" name="password" placeholder="Windows-Passwort" autocomplete="current-password" required>
+        <button type="button" class="pw-toggle" id="pwToggle" aria-label="Passwort anzeigen" aria-pressed="false">Anzeigen</button>
       </div>
-      <button type="submit" class="submit">Sign in</button>
+      <button type="submit" class="submit">Anmelden</button>
     </form>
     <% if (hasEmergency) { %>
-    <div class="emergency-hint">Emergency access is enabled. Enter any username with the emergency password.</div>
+    <div class="emergency-hint">Notfallzugang ist aktiv: beliebiger Benutzername mit dem Notfallpasswort.</div>
     <% } %>
   </main>
 
@@ -52,7 +52,7 @@
     &copy; <%= new Date().getFullYear() %> <a href="https://spyminer.dev" target="_blank" rel="noopener">SpyMiner</a> (Vincent Engelbrecht)
   </footer>
 
-  <button id="theme-btn" class="theme-toggle" type="button" aria-label="Switch light or dark mode"></button>
+  <button id="theme-btn" class="theme-toggle" type="button" aria-label="Design wechseln"></button>
 
   <script src="/js/login.js"></script>
 </body>

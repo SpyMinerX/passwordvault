@@ -58,19 +58,19 @@ Set `TRUST_PROXY=true` only when a reverse proxy terminates HTTPS in front of th
 
 ## Permissions
 
-Access levels, shown in the app in plain words:
+Access levels, shown in the (German) app in plain words:
 
 | Level | Shown as | Allows |
 |---|---|---|
-| `read` | Can view | See entries, view and copy passwords and notes |
-| `write` | Can edit | Also add, change and delete entries and folders |
-| `admin` | Full control | Also manage who has access, and see the entry's history |
-| `hide` | No access | Hides the folder or entry, even if a parent folder grants access |
+| `read` | Kann ansehen | See entries, view and copy passwords and notes |
+| `write` | Kann bearbeiten | Also add, change and delete entries and folders |
+| `admin` | Vollzugriff | Also manage who has access, and see the entry's history |
+| `hide` | Kein Zugriff | Hides the folder or entry, even if a parent folder grants access |
 
 - Entries inherit from their folder; folders inherit up the tree. If a folder or entry has its own access list and you are not on it, you have no access, regardless of parent folders.
-- `Everyone` (`*`) matches all signed-in users. The root folder starts with *Everyone: Can edit*.
+- `Everyone` (`*`) matches all signed-in users. The root folder starts with *Alle: Kann bearbeiten*.
 - A folder you can access is shown even if its parent is hidden from you. It appears under the nearest folder you can see.
-- Deleting a folder needs *Can edit* on the folder **and** on every subfolder and entry inside it, so nobody can wipe content they cannot change or see. The root folder cannot be renamed or deleted.
+- Deleting a folder needs *Kann bearbeiten* on the folder **and** on every subfolder and entry inside it, so nobody can wipe content they cannot change or see. The root folder cannot be renamed or deleted.
 - `GLOBAL_ADMIN` and emergency sign-ins have full control everywhere.
 
 ## Activity log
@@ -78,8 +78,8 @@ Access levels, shown in the app in plain words:
 Records sign-ins (including failed, blocked and emergency ones), sign-outs, passwords and notes viewed, entries and folders added, changed or deleted, and access changes.
 
 - The global admin (and emergency sign-ins) see everything.
-- Everyone else sees only events for entries they have *Full control* over. Events for deleted entries, folders and sign-ins are only visible to the global admin.
-- Opening an entry for editing does not reveal its notes. They are loaded, and logged, only when you click *Show notes*.
+- Everyone else sees only events for entries they have *Vollzugriff* on. Events for deleted entries, folders and sign-ins are only visible to the global admin.
+- Opening an entry for editing does not reveal its notes. They are loaded, and logged, only when you click *Notizen anzeigen*.
 
 ## Duplicate passwords
 

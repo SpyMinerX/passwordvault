@@ -47,13 +47,13 @@ function hydrateIcons(root = document) {
 
 // ─── WORDING ────────────────────────────────────────────────────────────────
 
-const LEVEL_LABEL = { read: 'Can view', write: 'Can edit', admin: 'Full control', hide: 'No access' };
+const LEVEL_LABEL = { read: 'Kann ansehen', write: 'Kann bearbeiten', admin: 'Vollzugriff', hide: 'Kein Zugriff' };
 const HEALTH_LABEL = {
-  strong: 'Strong',
-  fair: 'Okay, could be stronger',
-  weak: 'Weak, please change it',
-  dup: 'Reused in another entry',
-  none: 'No password saved',
+  strong: 'Stark',
+  fair: 'Mittel, könnte stärker sein',
+  weak: 'Schwach, bitte ändern',
+  dup: 'Wird mehrfach verwendet',
+  none: 'Kein Passwort gespeichert',
 };
 
 function levelTag(level) {
@@ -148,7 +148,7 @@ function renderNode(node, depth, openSet) {
 
   row.innerHTML = `
     <span class="tree-indent" style="width:${depth * 14}px"></span>
-    <button class="tree-toggle ${hasChildren ? '' : 'leaf'} ${isOpen ? 'open' : ''}" aria-label="Expand">${icon('chevron')}</button>
+    <button class="tree-toggle ${hasChildren ? '' : 'leaf'} ${isOpen ? 'open' : ''}" aria-label="Aufklappen">${icon('chevron')}</button>
     <span class="tree-folder">${icon(isOpen && hasChildren ? 'folderOpen' : 'folder')}</span>
     <span class="tree-name"></span>
     <span class="tree-actions"></span>`;
@@ -158,16 +158,16 @@ function renderNode(node, depth, openSet) {
   const actions = row.querySelector('.tree-actions');
   const canWrite = ['write', 'admin'].includes(node.userLevel);
   if (canWrite) {
-    actions.appendChild(iconButton('folderPlus', 'New folder inside', () => openCreateFolder(node.id)));
+    actions.appendChild(iconButton('folderPlus', 'Neuer Unterordner', () => openCreateFolder(node.id)));
   }
   if (!node.isRoot && canWrite) {
-    actions.appendChild(iconButton('pencil', 'Rename', () => openRenameFolder(node.id, node.name)));
+    actions.appendChild(iconButton('pencil', 'Umbenennen', () => openRenameFolder(node.id, node.name)));
   }
   if (!node.isRoot && node.userLevel === 'admin') {
-    actions.appendChild(iconButton('users', 'Who has access', () => openPerms('folder', node.id, node.name)));
+    actions.appendChild(iconButton('users', 'Wer hat Zugriff', () => openPerms('folder', node.id, node.name)));
   }
   if (!node.isRoot && canWrite) {
-    actions.appendChild(iconButton('trash', 'Delete folder', () => deleteFolder(node.id, node.name), 'danger'));
+    actions.appendChild(iconButton('trash', 'Ordner löschen', () => deleteFolder(node.id, node.name), 'danger'));
   }
 
   wrap.appendChild(row);
@@ -260,7 +260,7 @@ async function loadFolder(id) {
   $('filterInput').value = '';
 
   const { ok, data } = await api(`/api/folders/${id}/items`);
-  if (!ok) { showToast(data.error || 'Could not open this folder', 'error'); return; }
+  if (!ok) { showToast(data.error || 'Ordner konnte nicht geöffnet werden', 'error'); return; }
   state.items = data.items || [];
   renderContent(node);
 }
@@ -300,16 +300,16 @@ function renderContent(node) {
 
   if (!subfolders.length && !items.length) {
     scroll.innerHTML = q
-      ? `<div class="empty-state">${icon('search', 'i-lg')}<h3>Nothing found</h3><p>No entries or folders here match “${escHtml(q)}”.</p></div>`
-      : `<div class="empty-state">${icon('folder', 'i-lg')}<h3>This folder is empty</h3><p>${canWrite
-          ? 'Add the first password with <strong>New entry</strong>, or organise things with <strong>New folder</strong>.'
-          : 'Nothing has been stored here yet.'}</p></div>`;
+      ? `<div class="empty-state">${icon('search', 'i-lg')}<h3>Nichts gefunden</h3><p>Keine Einträge oder Ordner passen zu „${escHtml(q)}“.</p></div>`
+      : `<div class="empty-state">${icon('folder', 'i-lg')}<h3>Dieser Ordner ist leer</h3><p>${canWrite
+          ? 'Mit <strong>Neuer Eintrag</strong> das erste Passwort anlegen oder mit <strong>Neuer Ordner</strong> Ordnung schaffen.'
+          : 'Hier ist noch nichts gespeichert.'}</p></div>`;
   }
 
   if (subfolders.length) {
     const sec = document.createElement('div');
     sec.className = 'section';
-    sec.innerHTML = '<div class="section-title">Folders</div><div class="folder-grid"></div>';
+    sec.innerHTML = '<div class="section-title">Ordner</div><div class="folder-grid"></div>';
     const grid = sec.querySelector('.folder-grid');
     for (const f of subfolders) {
       const card = document.createElement('button');
@@ -326,7 +326,7 @@ function renderContent(node) {
   if (items.length) {
     const sec = document.createElement('div');
     sec.className = 'section';
-    sec.innerHTML = `<div class="section-title">${items.length === 1 ? '1 entry' : `${items.length} entries`}</div>`;
+    sec.innerHTML = `<div class="section-title">${items.length === 1 ? '1 Eintrag' : `${items.length} Einträge`}</div>`;
     sec.appendChild(buildItemsTable(items));
     scroll.appendChild(sec);
   }
@@ -338,7 +338,7 @@ function buildItemsTable(items) {
   const wrap = document.createElement('div');
   wrap.className = 'table-wrap';
   const table = document.createElement('table');
-  table.innerHTML = '<thead><tr><th>Name</th><th>Username</th><th>Password</th><th>Your access</th><th>Last changed</th><th></th></tr></thead>';
+  table.innerHTML = '<thead><tr><th>Bezeichnung</th><th>Benutzername</th><th>Passwort</th><th>Zugriff</th><th>Zuletzt geändert</th><th></th></tr></thead>';
   const tbody = document.createElement('tbody');
 
   for (const item of items) {
@@ -346,7 +346,7 @@ function buildItemsTable(items) {
     tr.className = 'entry-row' + (item.id === state.selectedItemId ? ' selected' : '');
     tr.dataset.itemId = item.id;
     const h = healthKey(item);
-    const modDate = item.modified_at ? new Date(item.modified_at).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—';
+    const modDate = item.modified_at ? new Date(item.modified_at).toLocaleDateString('de-DE', { dateStyle: 'medium' }) : '—';
 
     tr.innerHTML = `
       <td><div class="entry-name"><span class="health ${h}" title="${escHtml(HEALTH_LABEL[h])}"></span><span></span></div></td>
@@ -359,13 +359,13 @@ function buildItemsTable(items) {
     tr.querySelector('.value').textContent = item.username || '—';
 
     const [userCell, pwCell] = tr.querySelectorAll('.cell-with-copy');
-    if (item.username) userCell.appendChild(iconButton('copy', 'Copy username', () => copyText(item.username, 'Username')));
-    pwCell.appendChild(iconButton('copy', 'Copy password', () => copyPasswordInline(item.id)));
+    if (item.username) userCell.appendChild(iconButton('copy', 'Benutzername kopieren', () => copyText(item.username, 'Benutzername kopiert')));
+    pwCell.appendChild(iconButton('copy', 'Passwort kopieren', () => copyPasswordInline(item.id)));
 
     const actions = tr.querySelector('.row-actions');
-    actions.appendChild(iconButton('eye', 'Show password', () => revealSecret(item.id, 'password', item.name)));
+    actions.appendChild(iconButton('eye', 'Passwort anzeigen', () => revealSecret(item.id, 'password', item.name)));
     if (['write', 'admin'].includes(item.userLevel)) {
-      actions.appendChild(iconButton('pencil', 'Edit', () => openEditItem(item)));
+      actions.appendChild(iconButton('pencil', 'Bearbeiten', () => openEditItem(item)));
     }
 
     tr.addEventListener('click', () => selectItem(item));
@@ -389,9 +389,9 @@ function openCreateFolder(parentId) {
   const parent = findNodeInTree(state.treeData, parentId);
   state.folderModalMode = 'create';
   state.folderModalParentId = parentId;
-  $('folderModalTitle').textContent = 'New folder';
-  $('folderModalSave').textContent = 'Create folder';
-  $('folderModalHint').textContent = parent ? `It will be created inside “${parent.name}”.` : '';
+  $('folderModalTitle').textContent = 'Neuer Ordner';
+  $('folderModalSave').textContent = 'Ordner anlegen';
+  $('folderModalHint').textContent = parent ? `Wird in „${parent.name}“ angelegt.` : '';
   $('folderName').value = '';
   clearFlash('folderModalFlash');
   openModal('folderModal');
@@ -401,8 +401,8 @@ function openCreateFolder(parentId) {
 function openRenameFolder(id, currentName) {
   state.folderModalMode = 'rename';
   state.folderModalTargetId = id;
-  $('folderModalTitle').textContent = 'Rename folder';
-  $('folderModalSave').textContent = 'Save name';
+  $('folderModalTitle').textContent = 'Ordner umbenennen';
+  $('folderModalSave').textContent = 'Namen speichern';
   $('folderModalHint').textContent = '';
   $('folderName').value = currentName;
   clearFlash('folderModalFlash');
@@ -412,34 +412,34 @@ function openRenameFolder(id, currentName) {
 
 async function saveFolderModal() {
   const name = $('folderName').value.trim();
-  if (!name) return showFlash('folderModalFlash', 'Please give the folder a name.', 'error');
+  if (!name) return showFlash('folderModalFlash', 'Bitte einen Ordnernamen angeben.', 'error');
 
   const res = state.folderModalMode === 'create'
     ? await api('/api/folders', { method: 'POST', body: { name, parentId: state.folderModalParentId } })
     : await api(`/api/folders/${state.folderModalTargetId}`, { method: 'PUT', body: { name } });
-  if (!res.ok) return showFlash('folderModalFlash', res.data.error || 'Something went wrong.', 'error');
+  if (!res.ok) return showFlash('folderModalFlash', res.data.error || 'Etwas ist schiefgelaufen.', 'error');
 
   closeModal('folderModal');
   await loadTree();
   if (state.folderModalMode === 'create') {
-    showToast('Folder created');
+    showToast('Ordner angelegt');
     await loadFolder(state.folderModalParentId);
   } else {
-    showToast('Folder renamed');
+    showToast('Ordner umbenannt');
     await refreshFolder();
   }
 }
 
 async function deleteFolder(id, name) {
   const ok = await askConfirm({
-    title: `Delete “${name}”?`,
-    text: 'The folder and everything inside it (subfolders and entries) will be deleted. This cannot be undone.',
-    confirm: 'Delete folder',
+    title: `„${name}“ löschen?`,
+    text: 'Der Ordner und sein gesamter Inhalt (Unterordner und Einträge) werden gelöscht. Das lässt sich nicht rückgängig machen.',
+    confirm: 'Ordner löschen',
   });
   if (!ok) return;
   const res = await api(`/api/folders/${id}`, { method: 'DELETE' });
-  if (!res.ok) { showToast(res.data.error || 'Could not delete the folder', 'error'); return; }
-  showToast('Folder deleted');
+  if (!res.ok) { showToast(res.data.error || 'Ordner konnte nicht gelöscht werden', 'error'); return; }
+  showToast('Ordner gelöscht');
   const parentId = state.treeParent[id];
   const wasOpen = state.folderId === id || isInside(state.folderId, id);
   await loadTree();
@@ -460,8 +460,8 @@ function isInside(folderId, ancestorId) {
 function resetContent() {
   state.folderId = null;
   $('contentActions').hidden = true;
-  $('breadcrumb').innerHTML = '<span class="muted">Pick a folder to get started</span>';
-  $('contentScroll').innerHTML = `<div class="empty-state">${icon('folder', 'i-lg')}<h3>Welcome</h3><p>Choose a folder on the left to see the passwords stored in it.</p></div>`;
+  $('breadcrumb').innerHTML = '<span class="muted">Ordner auswählen, um loszulegen</span>';
+  $('contentScroll').innerHTML = `<div class="empty-state">${icon('folder', 'i-lg')}<h3>Willkommen</h3><p>Links einen Ordner auswählen, um die darin gespeicherten Passwörter zu sehen.</p></div>`;
   clearDetailPanel();
 }
 
@@ -483,8 +483,8 @@ function openCreateItem() {
   state.itemModalTargetId = null;
   state.itemNotesLoaded = true;
   resetItemForm();
-  $('itemModalTitle').textContent = `New entry in “${state.folderName}”`;
-  $('itemModalSave').textContent = 'Save entry';
+  $('itemModalTitle').textContent = `Neuer Eintrag in „${state.folderName}“`;
+  $('itemModalSave').textContent = 'Eintrag speichern';
   $('itemName').value = '';
   $('itemUsername').value = '';
   $('itemPasswordHint').hidden = true;
@@ -503,8 +503,8 @@ function openEditItem(item) {
   state.itemModalMode = 'edit';
   state.itemModalTargetId = item.id;
   resetItemForm();
-  $('itemModalTitle').textContent = 'Edit entry';
-  $('itemModalSave').textContent = 'Save changes';
+  $('itemModalTitle').textContent = 'Eintrag bearbeiten';
+  $('itemModalSave').textContent = 'Änderungen speichern';
   $('itemName').value = item.name;
   $('itemUsername').value = item.username || '';
   $('itemPasswordHint').hidden = false;
@@ -522,7 +522,7 @@ function openEditItem(item) {
 
 async function loadNotesForEdit() {
   const { ok, data } = await api(`/api/items/${state.itemModalTargetId}/notes`);
-  if (!ok) return showFlash('itemModalFlash', data.error || 'Could not load the notes.', 'error');
+  if (!ok) return showFlash('itemModalFlash', data.error || 'Notizen konnten nicht geladen werden.', 'error');
   $('itemNotes').value = data.notes || '';
   state.itemNotesLoaded = true;
   $('notesLocked').hidden = true;
@@ -538,7 +538,7 @@ function onClearPasswordChange() {
 
 async function saveItemModal() {
   const name = $('itemName').value.trim();
-  if (!name) return showFlash('itemModalFlash', 'Please give the entry a name.', 'error');
+  if (!name) return showFlash('itemModalFlash', 'Bitte eine Bezeichnung angeben.', 'error');
 
   const body = { name, username: $('itemUsername').value.trim() };
   if ($('clearPassword').checked) body.clearPassword = true;
@@ -548,10 +548,10 @@ async function saveItemModal() {
   const res = state.itemModalMode === 'create'
     ? await api(`/api/folders/${state.folderId}/items`, { method: 'POST', body })
     : await api(`/api/items/${state.itemModalTargetId}`, { method: 'PUT', body });
-  if (!res.ok) return showFlash('itemModalFlash', res.data.error || 'Something went wrong.', 'error');
+  if (!res.ok) return showFlash('itemModalFlash', res.data.error || 'Etwas ist schiefgelaufen.', 'error');
 
   closeModal('itemModal');
-  showToast(state.itemModalMode === 'create' ? 'Entry saved' : 'Changes saved');
+  showToast(state.itemModalMode === 'create' ? 'Eintrag gespeichert' : 'Änderungen gespeichert');
   const keep = state.itemModalMode === 'edit' ? state.itemModalTargetId : res.data.id;
   await refreshFolder();
   const fresh = state.items.find(i => i.id === keep);
@@ -560,14 +560,14 @@ async function saveItemModal() {
 
 async function deleteItem(id, name) {
   const ok = await askConfirm({
-    title: `Delete “${name}”?`,
-    text: 'The entry, its password and its notes will be deleted. This cannot be undone.',
-    confirm: 'Delete entry',
+    title: `„${name}“ löschen?`,
+    text: 'Der Eintrag wird mit Passwort und Notizen gelöscht. Das lässt sich nicht rückgängig machen.',
+    confirm: 'Eintrag löschen',
   });
   if (!ok) return;
   const res = await api(`/api/items/${id}`, { method: 'DELETE' });
-  if (!res.ok) { showToast(res.data.error || 'Could not delete the entry', 'error'); return; }
-  showToast('Entry deleted');
+  if (!res.ok) { showToast(res.data.error || 'Eintrag konnte nicht gelöscht werden', 'error'); return; }
+  showToast('Eintrag gelöscht');
   if (state.selectedItemId === id) clearDetailPanel();
   refreshFolder();
 }
@@ -576,16 +576,16 @@ async function deleteItem(id, name) {
 
 async function revealSecret(id, type, itemName) {
   const { ok, data } = await api(`/api/items/${id}/${type}`);
-  if (!ok) { showToast(data.error || 'You cannot view this', 'error'); return; }
+  if (!ok) { showToast(data.error || 'Keine Berechtigung zum Anzeigen', 'error'); return; }
   const value = data[type] || '';
 
   if (state.revealTimer) clearInterval(state.revealTimer);
-  $('revealModalTitle').textContent = `${type === 'password' ? 'Password' : 'Notes'} for ${itemName}`;
-  $('revealText').textContent = value || (type === 'password' ? 'No password saved.' : 'No notes.');
+  $('revealModalTitle').textContent = `${type === 'password' ? 'Passwort' : 'Notizen'}: ${itemName}`;
+  $('revealText').textContent = value || (type === 'password' ? 'Kein Passwort gespeichert.' : 'Keine Notizen.');
   openModal('revealModal');
 
   let secs = 30;
-  const tick = () => { $('revealCountdown').textContent = `Hides automatically in ${secs}s`; };
+  const tick = () => { $('revealCountdown').textContent = `Wird in ${secs} s automatisch ausgeblendet`; };
   tick();
   state.revealTimer = setInterval(() => {
     secs--;
@@ -600,7 +600,7 @@ function closeReveal() {
 }
 
 function copyReveal() {
-  copyText($('revealText').textContent, 'Copied');
+  copyText($('revealText').textContent, 'Kopiert');
 }
 
 // ─── PERMISSIONS ────────────────────────────────────────────────────────────
@@ -621,8 +621,8 @@ function buildPermRow(p, removable) {
   const row = document.createElement('div');
   row.className = 'perm-row';
   const isEveryone = p.subject === '*';
-  const name = isEveryone ? 'Everyone' : (p.subject_type === 'group' ? cnFromDN(p.subject) : p.subject);
-  const sub = isEveryone ? 'All signed-in users' : (p.subject_type === 'group' ? `Group · ${p.subject}` : 'Person');
+  const name = isEveryone ? 'Alle' : (p.subject_type === 'group' ? cnFromDN(p.subject) : p.subject);
+  const sub = isEveryone ? 'Alle angemeldeten Benutzer' : (p.subject_type === 'group' ? `Gruppe · ${p.subject}` : 'Person');
   row.innerHTML = `<span data-icon="${isEveryone || p.subject_type === 'group' ? 'users' : 'key'}"></span>
     <div class="perm-who"><span class="perm-who-name"></span><span class="perm-who-sub"></span></div>${levelTag(p.level)}`;
   row.querySelector('.perm-who-name').textContent = name;
@@ -630,7 +630,7 @@ function buildPermRow(p, removable) {
   row.querySelector('.perm-who-sub').title = sub;
   hydrateIcons(row);
   if (removable) {
-    row.appendChild(iconButton('x', 'Remove access', () => removePermission(p.subject_type, p.subject), 'danger'));
+    row.appendChild(iconButton('x', 'Zugriff entziehen', () => removePermission(p.subject_type, p.subject), 'danger'));
   }
   return row;
 }
@@ -638,7 +638,7 @@ function buildPermRow(p, removable) {
 async function openPerms(resourceType, resourceId, name) {
   state.permResourceType = resourceType;
   state.permResourceId = resourceId;
-  $('permModalTitle').textContent = `Who has access to “${name}”`;
+  $('permModalTitle').textContent = `Wer hat Zugriff auf „${name}“`;
   $('permSubjectType').value = 'group';
   onPermTypeChange();
   clearFlash('permModalFlash');
@@ -650,9 +650,9 @@ async function refreshPermList() {
   const { ok, data } = await api(permEndpoint(state.permResourceType, state.permResourceId));
   const list = $('permList');
   list.innerHTML = '';
-  if (!ok) { list.innerHTML = '<span class="perm-empty">Could not load access list.</span>'; return; }
+  if (!ok) { list.innerHTML = '<span class="perm-empty">Zugriffsliste konnte nicht geladen werden.</span>'; return; }
   if (!data.permissions || data.permissions.length === 0) {
-    list.innerHTML = `<span class="perm-empty">No one is set here, so access is the same as the ${state.permResourceType === 'item' ? 'folder it is in' : 'parent folder'}.</span>`;
+    list.innerHTML = `<span class="perm-empty">Hier ist niemand eingetragen, daher gilt der Zugriff des ${state.permResourceType === 'item' ? 'Ordners' : 'übergeordneten Ordners'}.</span>`;
     return;
   }
   for (const p of data.permissions) list.appendChild(buildPermRow(p, true));
@@ -664,12 +664,12 @@ async function addPermission() {
   const level = $('permLevel').value;
 
   if (subjectType === 'everyone') { subjectType = 'group'; subject = '*'; }
-  if (!subject) return showFlash('permModalFlash', 'Search for a name and pick one from the list.', 'error');
+  if (!subject) return showFlash('permModalFlash', 'Namen suchen und aus der Liste auswählen.', 'error');
 
   const res = await api(permEndpoint(state.permResourceType, state.permResourceId), {
     method: 'POST', body: { subjectType, subject, level },
   });
-  if (!res.ok) return showFlash('permModalFlash', res.data.error || 'Something went wrong.', 'error');
+  if (!res.ok) return showFlash('permModalFlash', res.data.error || 'Etwas ist schiefgelaufen.', 'error');
   $('permSubject').value = '';
   _selectedSubject = '';
   clearFlash('permModalFlash');
@@ -697,8 +697,8 @@ function onPermTypeChange() {
   hideSuggestions();
   inp.value = '';
   inp.disabled = type === 'everyone';
-  inp.placeholder = type === 'everyone' ? 'Everyone who can sign in'
-    : type === 'group' ? 'Start typing a group name' : 'Start typing a name or username';
+  inp.placeholder = type === 'everyone' ? 'Alle, die sich anmelden können'
+    : type === 'group' ? 'Gruppenname eingeben' : 'Name oder Benutzername eingeben';
 }
 
 function onPermSubjectInput() {
@@ -708,7 +708,7 @@ function onPermSubjectInput() {
   if (q.length < 2) { hideSuggestions(); return; }
   const type = $('permSubjectType').value;
   if (type === 'everyone') return;
-  setSuggestionStatus('Searching…');
+  setSuggestionStatus('Suche …');
   _searchTimer = setTimeout(() => doLdapSearch(type, q), 350);
 }
 
@@ -728,12 +728,12 @@ async function doLdapSearch(type, q) {
     if (!ok) throw new Error();
     renderSuggestions(type, data.results || []);
   } catch {
-    setSuggestionStatus('Search is not working right now. Is the directory reachable?', true);
+    setSuggestionStatus('Die Suche funktioniert gerade nicht. Ist das Verzeichnis erreichbar?', true);
   }
 }
 
 function renderSuggestions(type, results) {
-  if (!results.length) { setSuggestionStatus('No matches'); return; }
+  if (!results.length) { setSuggestionStatus('Keine Treffer'); return; }
   const box = $('permSuggestions');
   box.innerHTML = '';
   for (const r of results) {
@@ -768,11 +768,11 @@ document.addEventListener('click', (e) => {
 async function renderFolderPermPanel(folderId) {
   const panel = document.createElement('div');
   panel.className = 'access-panel';
-  panel.innerHTML = `<div class="access-panel-head"><h4>Who has access to this folder</h4></div>
-    <div class="perm-list" id="folderPermInlineList"><span class="perm-empty">Loading…</span></div>`;
+  panel.innerHTML = `<div class="access-panel-head"><h4>Wer hat Zugriff auf diesen Ordner</h4></div>
+    <div class="perm-list" id="folderPermInlineList"><span class="perm-empty">Wird geladen …</span></div>`;
   const manage = document.createElement('button');
   manage.className = 'btn btn-secondary btn-sm';
-  manage.innerHTML = `${icon('users')}Manage`;
+  manage.innerHTML = `${icon('users')}Verwalten`;
   manage.addEventListener('click', () => openPerms('folder', folderId, state.folderName));
   panel.querySelector('.access-panel-head').appendChild(manage);
   $('contentScroll').appendChild(panel);
@@ -783,10 +783,10 @@ async function refreshInlinePermList(resourceType, resourceId, listElId) {
   const list = $(listElId);
   if (!list) return;
   const { ok, data } = await api(permEndpoint(resourceType, resourceId));
-  if (!ok) { list.innerHTML = '<span class="perm-empty">Could not load access list.</span>'; return; }
+  if (!ok) { list.innerHTML = '<span class="perm-empty">Zugriffsliste konnte nicht geladen werden.</span>'; return; }
   list.innerHTML = '';
   if (!data.permissions || !data.permissions.length) {
-    list.innerHTML = `<span class="perm-empty">Same as the ${resourceType === 'item' ? 'folder' : 'parent folder'}.</span>`;
+    list.innerHTML = `<span class="perm-empty">Wie beim ${resourceType === 'item' ? 'Ordner' : 'übergeordneten Ordner'}.</span>`;
     return;
   }
   for (const p of data.permissions) list.appendChild(buildPermRow(p, false));
@@ -794,7 +794,7 @@ async function refreshInlinePermList(resourceType, resourceId, listElId) {
 
 function openItemPermsFromModal() {
   const id = state.itemModalTargetId;
-  const name = $('itemName').value || 'this entry';
+  const name = $('itemName').value || 'diesen Eintrag';
   closeModal('itemModal');
   openPerms('item', id, name);
 }
@@ -815,25 +815,25 @@ function onPasswordInput() {
 function analyzeComplexity(pw) {
   const out = { level: 'ok', score: 0, msgs: [] };
   if (pw.length < 8) {
-    out.msgs.push({ c: 'danger', t: 'Too short: use at least 8 characters (12 or more is better).' });
+    out.msgs.push({ c: 'danger', t: 'Zu kurz: mindestens 8 Zeichen, besser 12 oder mehr.' });
     out.level = 'danger';
   } else if (pw.length < 12) {
-    out.msgs.push({ c: 'warn', t: 'Longer is safer: aim for 12 characters or more.' });
+    out.msgs.push({ c: 'warn', t: 'Länger ist sicherer: 12 Zeichen oder mehr sind besser.' });
     out.level = 'warn';
   }
   const missing = [];
-  if (!/[A-Z]/.test(pw)) missing.push('capital letters');
-  if (!/[a-z]/.test(pw)) missing.push('small letters');
-  if (!/[0-9]/.test(pw)) missing.push('numbers');
-  if (!/[^A-Za-z0-9]/.test(pw)) missing.push('symbols');
+  if (!/[A-Z]/.test(pw)) missing.push('Großbuchstaben');
+  if (!/[a-z]/.test(pw)) missing.push('Kleinbuchstaben');
+  if (!/[0-9]/.test(pw)) missing.push('Ziffern');
+  if (!/[^A-Za-z0-9]/.test(pw)) missing.push('Sonderzeichen');
   if (missing.length >= 3) {
-    out.msgs.push({ c: 'danger', t: `Easy to guess. Mix in ${missing.join(', ')}.` });
+    out.msgs.push({ c: 'danger', t: `Leicht zu erraten. Bitte ${missing.join(', ')} ergänzen.` });
     out.level = 'danger';
   } else if (missing.length > 0) {
-    out.msgs.push({ c: 'warn', t: `Could be stronger with ${missing.join(' and ')}.` });
+    out.msgs.push({ c: 'warn', t: `Mit ${missing.join(' und ')} wäre es stärker.` });
     if (out.level === 'ok') out.level = 'warn';
   }
-  if (!out.msgs.length) out.msgs.push({ c: 'ok', t: 'Strong password.' });
+  if (!out.msgs.length) out.msgs.push({ c: 'ok', t: 'Starkes Passwort.' });
 
   let s = 0;
   if (pw.length >= 8) s += 20;
@@ -865,8 +865,8 @@ async function checkPasswordDuplicate(pw) {
     const el = $('pwDupMsg');
     if (!data.count) { el.innerHTML = ''; return; }
     el.innerHTML = data.count === 1
-      ? '<span class="fb-warn">You already use this password in another entry. A unique one is safer.</span>'
-      : `<span class="fb-danger">This password is used in ${data.count} other entries. If one leaks, all of them are exposed.</span>`;
+      ? '<span class="fb-warn">Dieses Passwort wird bereits in einem anderen Eintrag verwendet. Ein eigenes Passwort ist sicherer.</span>'
+      : `<span class="fb-danger">Dieses Passwort wird in ${data.count} anderen Einträgen verwendet. Wird eines bekannt, sind alle betroffen.</span>`;
   } catch { /* network error: no hint */ }
 }
 
@@ -902,7 +902,7 @@ function togglePw(inputId, btn) {
   const show = input.type === 'password';
   input.type = show ? 'text' : 'password';
   btn.innerHTML = icon(show ? 'eyeOff' : 'eye');
-  btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  btn.setAttribute('aria-label', show ? 'Passwort verbergen' : 'Passwort anzeigen');
 }
 
 // ─── DETAIL PANEL ───────────────────────────────────────────────────────────
@@ -932,15 +932,15 @@ function renderDetailPanel(item) {
   const h = healthKey(item);
   $('detailTitle').innerHTML = `<span class="health ${h}"></span><span></span>`;
   $('detailTitle').lastChild.textContent = item.name;
-  $('detailUsername').textContent = item.username || 'No username';
+  $('detailUsername').textContent = item.username || 'Kein Benutzername';
   $('detailCopyUser').hidden = !item.username;
   $('detailHealth').className = `health-text ${h}`;
   $('detailHealth').textContent = HEALTH_LABEL[h];
-  $('detailNotesState').textContent = item.has_notes ? 'Saved, hidden' : 'None';
+  $('detailNotesState').textContent = item.has_notes ? 'Vorhanden, verborgen' : 'Keine';
   $('detailNotesBtn').hidden = !item.has_notes;
 
   const fmt = (iso, by) => iso
-    ? `${new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} by ${by}`
+    ? `${new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} von ${by}`
     : '—';
   $('detailModified').textContent = fmt(item.modified_at, item.modified_by);
   $('detailCreated').textContent = fmt(item.created_at, item.created_by);
@@ -956,22 +956,22 @@ function renderDetailPanel(item) {
     return b;
   };
   const canWrite = ['write', 'admin'].includes(item.userLevel);
-  if (canWrite) add('pencil', 'Edit', () => openEditItem(item), 'btn-secondary');
-  const linkBtn = add('link', 'Copy link', () => {
+  if (canWrite) add('pencil', 'Bearbeiten', () => openEditItem(item), 'btn-secondary');
+  const linkBtn = add('link', 'Link kopieren', () => {
     navigator.clipboard.writeText(location.origin + location.pathname + '#item/' + item.id)
-      .then(() => showToast('Link copied. Anyone with access can open it.'))
-      .catch(() => showToast('Could not copy the link', 'error'));
+      .then(() => showToast('Link kopiert. Öffnen kann ihn nur, wer Zugriff hat.'))
+      .catch(() => showToast('Link konnte nicht kopiert werden', 'error'));
   });
-  linkBtn.title = 'Copy a link straight to this entry';
+  linkBtn.title = 'Direktlink zu diesem Eintrag kopieren';
   if (item.userLevel === 'admin') {
-    add('users', 'Access', () => openPerms('item', item.id, item.name));
-    add('clock', 'History', () => openAuditLog('item', item.id, item.name));
+    add('users', 'Zugriff', () => openPerms('item', item.id, item.name));
+    add('clock', 'Verlauf', () => openAuditLog('item', item.id, item.name));
   }
-  if (canWrite) add('trash', 'Delete', () => deleteItem(item.id, item.name), 'btn-danger-quiet');
+  if (canWrite) add('trash', 'Löschen', () => deleteItem(item.id, item.name), 'btn-danger-quiet');
 }
 
 function copyUsernameFromDetail() {
-  if (state.selectedItem?.username) copyText(state.selectedItem.username, 'Username');
+  if (state.selectedItem?.username) copyText(state.selectedItem.username, 'Benutzername kopiert');
 }
 function copyPasswordFromDetail() {
   if (state.selectedItem) copyPasswordInline(state.selectedItem.id);
@@ -987,16 +987,17 @@ function revealNotesFromDetail() {
 
 async function copyPasswordInline(id) {
   const { ok, data } = await api(`/api/items/${id}/password`);
-  if (!ok) { showToast(data.error || 'Could not copy the password', 'error'); return; }
-  if (!data.password) { showToast('This entry has no password', 'error'); return; }
-  copyText(data.password, 'Password');
+  if (!ok) { showToast(data.error || 'Passwort konnte nicht kopiert werden', 'error'); return; }
+  if (!data.password) { showToast('Dieser Eintrag hat kein Passwort', 'error'); return; }
+  copyText(data.password, 'Passwort kopiert');
 }
 
-function copyText(text, label) {
+// message: the toast shown on success, e.g. 'Passwort kopiert'
+function copyText(text, message) {
   if (text === undefined || text === null) return;
   navigator.clipboard.writeText(text)
-    .then(() => showToast(label === 'Copied' ? 'Copied' : `${label} copied`))
-    .catch(() => showToast('Copying is not available in this browser', 'error'));
+    .then(() => showToast(message))
+    .catch(() => showToast('Kopieren ist in diesem Browser nicht möglich', 'error'));
 }
 
 let _toastTimer = null;
@@ -1008,7 +1009,7 @@ function showToast(msg, type) {
   _toastTimer = setTimeout(() => { el.className = 'toast'; }, 2600);
 }
 
-function askConfirm({ title, text, confirm = 'Delete' }) {
+function askConfirm({ title, text, confirm = 'Löschen' }) {
   return new Promise((resolve) => {
     $('confirmTitle').textContent = title;
     $('confirmText').textContent = text;
@@ -1087,29 +1088,29 @@ function updateThemeIcon() {
   if (!btn) return;
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   btn.innerHTML = icon(dark ? 'sun' : 'moon');
-  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  btn.title = dark ? 'Helles Design' : 'Dunkles Design';
 }
 
 // ─── ACTIVITY LOG ───────────────────────────────────────────────────────────
 
 const AUDIT_ACTIONS = {
-  reveal_password: { label: 'Viewed password',  css: 'audit-reveal',  icon: 'eye' },
-  reveal_notes:    { label: 'Viewed notes',     css: 'audit-reveal',  icon: 'note' },
-  create_item:     { label: 'Added entry',      css: 'audit-create',  icon: 'plus' },
-  edit_item:       { label: 'Changed entry',    css: 'audit-edit',    icon: 'pencil' },
-  delete_item:     { label: 'Deleted entry',    css: 'audit-delete',  icon: 'trash' },
-  create_folder:   { label: 'Added folder',     css: 'audit-create',  icon: 'folderPlus' },
-  rename_folder:   { label: 'Renamed folder',   css: 'audit-edit',    icon: 'pencil' },
-  delete_folder:   { label: 'Deleted folder',   css: 'audit-delete',  icon: 'trash' },
-  perm_set:        { label: 'Gave access',      css: 'audit-access',  icon: 'users' },
-  perm_remove:     { label: 'Removed access',   css: 'audit-access',  icon: 'users' },
-  login:           { label: 'Signed in',        css: 'audit-session', icon: 'login' },
-  logout:          { label: 'Signed out',       css: 'audit-session', icon: 'logout' },
-  login_failed:    { label: 'Sign-in failed',   css: 'audit-alert',   icon: 'alert' },
-  login_locked:    { label: 'Sign-in blocked (too many attempts)', css: 'audit-alert', icon: 'lock' },
-  login_denied:    { label: 'Sign-in refused',  css: 'audit-alert',   icon: 'alert' },
-  login_error:     { label: 'Sign-in error',    css: 'audit-alert',   icon: 'alert' },
-  login_emergency: { label: 'Emergency sign-in', css: 'audit-alert',  icon: 'key' },
+  reveal_password: { label: 'Passwort angezeigt',  css: 'audit-reveal',  icon: 'eye' },
+  reveal_notes:    { label: 'Notizen angezeigt',   css: 'audit-reveal',  icon: 'note' },
+  create_item:     { label: 'Eintrag angelegt',    css: 'audit-create',  icon: 'plus' },
+  edit_item:       { label: 'Eintrag geändert',    css: 'audit-edit',    icon: 'pencil' },
+  delete_item:     { label: 'Eintrag gelöscht',    css: 'audit-delete',  icon: 'trash' },
+  create_folder:   { label: 'Ordner angelegt',     css: 'audit-create',  icon: 'folderPlus' },
+  rename_folder:   { label: 'Ordner umbenannt',    css: 'audit-edit',    icon: 'pencil' },
+  delete_folder:   { label: 'Ordner gelöscht',     css: 'audit-delete',  icon: 'trash' },
+  perm_set:        { label: 'Zugriff vergeben',    css: 'audit-access',  icon: 'users' },
+  perm_remove:     { label: 'Zugriff entzogen',    css: 'audit-access',  icon: 'users' },
+  login:           { label: 'Angemeldet',          css: 'audit-session', icon: 'login' },
+  logout:          { label: 'Abgemeldet',          css: 'audit-session', icon: 'logout' },
+  login_failed:    { label: 'Anmeldung fehlgeschlagen', css: 'audit-alert', icon: 'alert' },
+  login_locked:    { label: 'Anmeldung gesperrt (zu viele Versuche)', css: 'audit-alert', icon: 'lock' },
+  login_denied:    { label: 'Anmeldung abgelehnt', css: 'audit-alert',   icon: 'alert' },
+  login_error:     { label: 'Anmeldefehler',       css: 'audit-alert',   icon: 'alert' },
+  login_emergency: { label: 'Notfall-Anmeldung',   css: 'audit-alert',   icon: 'key' },
 };
 
 async function openAuditLog(mode, id, name) {
@@ -1117,7 +1118,7 @@ async function openAuditLog(mode, id, name) {
   state.auditItemId = id || null;
   state.auditOffset = 0;
   state.auditEntries = [];
-  $('auditModalTitle').textContent = mode === 'item' ? `History of “${name}”` : 'Activity';
+  $('auditModalTitle').textContent = mode === 'item' ? `Verlauf von „${name}“` : 'Aktivität';
   $('auditFilterRow').hidden = mode === 'item';
   $('auditFilter').value = '';
   $('auditBody').innerHTML = '';
@@ -1136,18 +1137,18 @@ async function fetchAuditEntries() {
     const { ok, data } = await api(url);
     $('auditLoading').hidden = true;
     if (!ok) {
-      $('auditEmpty').textContent = data.error || 'You cannot see this activity.';
+      $('auditEmpty').textContent = data.error || 'Keine Berechtigung für diese Aktivitäten.';
       $('auditEmpty').hidden = false;
       return;
     }
     state.auditEntries = data.entries || [];
     state.auditTotal = data.total ?? state.auditEntries.length;
     $('auditScope').textContent = data.scope === 'items'
-      ? 'Showing activity for entries you have full control over.'
+      ? 'Angezeigt werden Aktivitäten zu Einträgen mit Vollzugriff.'
       : '';
   } catch {
     $('auditLoading').hidden = true;
-    $('auditEmpty').textContent = 'Could not load the activity log.';
+    $('auditEmpty').textContent = 'Aktivitätsprotokoll konnte nicht geladen werden.';
     $('auditEmpty').hidden = false;
     return;
   }
@@ -1161,17 +1162,17 @@ function renderAuditEntries() {
   tbody.innerHTML = '';
 
   $('auditEmpty').hidden = entries.length > 0;
-  if (!entries.length) $('auditEmpty').textContent = filter ? 'Nothing matches this filter on this page.' : 'Nothing has happened yet.';
+  if (!entries.length) $('auditEmpty').textContent = filter ? 'Auf dieser Seite passt nichts zum Filter.' : 'Noch keine Aktivitäten.';
 
   for (const e of entries) {
     const tr = document.createElement('tr');
-    const when = new Date(e.timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const when = new Date(e.timestamp).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
     const meta = AUDIT_ACTIONS[e.action] || { label: e.action, css: '', icon: 'activity' };
     tr.innerHTML = `
       <td class="cell-date">${escHtml(when)}</td>
       <td><strong>${escHtml(e.actor)}</strong></td>
       <td><span class="audit-what ${meta.css}">${icon(meta.icon)}${escHtml(meta.label)}</span></td>
-      <td class="audit-resource"><div title="${escHtml(e.resource_name || '')}">${escHtml(e.resource_name || (e.resource_id ? 'Deleted or unknown' : '—'))}</div>${e.details ? `<div class="audit-details" title="${escHtml(e.details)}">${escHtml(e.details)}</div>` : ''}</td>
+      <td class="audit-resource"><div title="${escHtml(e.resource_name || '')}">${escHtml(e.resource_name || (e.resource_id ? 'Gelöscht oder unbekannt' : '—'))}</div>${e.details ? `<div class="audit-details" title="${escHtml(e.details)}">${escHtml(e.details)}</div>` : ''}</td>
       <td class="muted mono">${escHtml(e.ip || '—')}</td>`;
     tbody.appendChild(tr);
   }
@@ -1179,15 +1180,15 @@ function renderAuditEntries() {
   if (state.auditMode === 'full') {
     const end = state.auditOffset + state.auditEntries.length;
     $('auditPageInfo').textContent = state.auditTotal
-      ? `${state.auditOffset + 1}–${end} of ${state.auditTotal}` : '';
+      ? `${state.auditOffset + 1}–${end} von ${state.auditTotal}` : '';
     $('auditPrevBtn').disabled = state.auditOffset === 0;
     $('auditNextBtn').disabled = end >= state.auditTotal;
   } else {
-    $('auditPageInfo').textContent = `${entries.length} ${entries.length === 1 ? 'event' : 'events'}`;
+    $('auditPageInfo').textContent = `${entries.length} ${entries.length === 1 ? 'Ereignis' : 'Ereignisse'}`;
     $('auditPrevBtn').disabled = true;
     $('auditNextBtn').disabled = true;
   }
-  $('auditCount').textContent = filter ? `${entries.length} shown` : '';
+  $('auditCount').textContent = filter ? `${entries.length} angezeigt` : '';
 }
 
 async function auditPrev() {
@@ -1206,7 +1207,7 @@ async function auditNext() {
 async function navigateToItem(itemId) {
   try {
     const { ok, data } = await api('/api/items/' + itemId);
-    if (!ok || !data.item) { showToast('That entry does not exist or you cannot open it', 'error'); return; }
+    if (!ok || !data.item) { showToast('Dieser Eintrag existiert nicht oder ist nicht freigegeben', 'error'); return; }
     if (!findNodeInTree(state.treeData, data.item.folder_id)) return;
     await loadFolder(data.item.folder_id);
     const item = state.items.find(i => i.id === itemId);

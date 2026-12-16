@@ -80,7 +80,7 @@ function requireAuth(req, res, next) {
 
 function requireAuthApi(req, res, next) {
   if (req.isAuthenticated()) return next();
-  res.status(401).json({ error: 'Unauthorized' });
+  res.status(401).json({ error: 'Nicht angemeldet' });
 }
 
 function checkPermission(resourceType, getResourceId, requiredLevel) {
@@ -88,7 +88,7 @@ function checkPermission(resourceType, getResourceId, requiredLevel) {
     const id = getResourceId(req);
     const level = resolvePermission(req.user, resourceType, id);
     if (meetsLevel(level, requiredLevel)) return next();
-    res.status(403).json({ error: 'Forbidden' });
+    res.status(403).json({ error: 'Keine Berechtigung' });
   };
 }
 

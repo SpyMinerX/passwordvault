@@ -1,7 +1,7 @@
 {
   "name": "PasswordVault",
   "short_name": "PasswordVault",
-  "description": "Shared password vault for your team, signed in with Active Directory",
+  "description": "Gemeinsamer Passwort-Tresor mit Anmeldung über das Active Directory",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
@@ -21,5 +21,6 @@
       "type": "image/svg+xml",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "lang": "de"
 }

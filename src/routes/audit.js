@@ -37,7 +37,7 @@ router.get('/audit', (req, res) => {
 router.get('/audit/item/:id', (req, res) => {
   const level = resolvePermission(req.user, 'item', req.params.id);
   if (!meetsLevel(level, 'admin')) {
-    return res.status(403).json({ error: 'Admin access required to view item history' });
+    return res.status(403).json({ error: 'Für den Verlauf ist Vollzugriff auf den Eintrag nötig' });
   }
   const entries = stmts().getAuditLogForResource.all('item', req.params.id);
   res.json({ entries });

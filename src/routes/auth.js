@@ -92,22 +92,22 @@ router.post('/login', (req, res, next) => {
     handled = true;
     if (err) {
       console.error('[auth] LDAP error:', err.message || err);
-      logAudit(req, 'login_error', null, null, null, { actor, details: 'LDAP error' });
+      logAudit(req, 'login_error', null, null, null, { actor, details: 'LDAP-Fehler' });
       return res.redirect(loginRedirect(req, 'connect'));
     }
 
     if (!user) {
       const msg = (info && info.message) || '';
       if (msg === 'group') {
-        logAudit(req, 'login_denied', null, null, null, { actor, details: 'Not in allowed group' });
+        logAudit(req, 'login_denied', null, null, null, { actor, details: 'Nicht in der freigegebenen Gruppe' });
         return res.redirect(loginRedirect(req, 'group'));
       }
       if (msg === 'groups') {
-        logAudit(req, 'login_denied', null, null, null, { actor, details: 'Group lookup failed' });
+        logAudit(req, 'login_denied', null, null, null, { actor, details: 'Gruppenabfrage fehlgeschlagen' });
         return res.redirect(loginRedirect(req, 'groups'));
       }
       if (msg.toLowerCase().includes('connect')) {
-        logAudit(req, 'login_error', null, null, null, { actor, details: 'LDAP connection failed' });
+        logAudit(req, 'login_error', null, null, null, { actor, details: 'LDAP-Verbindung fehlgeschlagen' });
         return res.redirect(loginRedirect(req, 'connect'));
       }
       limiter.recordFailure(req.ip, username);
