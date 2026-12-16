@@ -17,7 +17,7 @@
     "ldapts": "^8.1.7",
     "passport": "^0.7.0",
     "passport-ldapauth": "^3.0.1",
-    "uuid": "^10.0.0"
+    "uuid": "^14.0.0"
   },
   "engines": {
     "node": ">=22.5"
